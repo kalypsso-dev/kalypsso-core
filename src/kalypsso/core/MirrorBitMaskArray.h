@@ -17,6 +17,7 @@
 #include <kalypsso/core/utils_block.h> // for definition of type block_size_t and shift_t
 #include <kalypsso/core/MeshMap.h> // for orchard_key_view_t, amr_map_t and access to mirror keys
 #include <kalypsso/core/MirrorQuadrantUtilsMetadata.h>
+#include <kalypsso/core/NeighborConnectivity.h>
 
 #include <../better-enums/enum.h>
 
@@ -252,6 +253,7 @@ public:
   update_mask(Lock,
               MeshMap<dim, device_t> &                           mesh_map,
               MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
+              NeighborConnectivity<dim, device_t> const &        mirror_connectivity,
               size_t                                             mirror_bit_mask_id);
 
   /**
@@ -263,7 +265,8 @@ public:
    */
   void
   update_all_masks(MeshMap<dim, device_t> &                           mesh_map,
-                   MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata);
+                   MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
+                   NeighborConnectivity<dim, device_t> const &        mirror_connectivity);
 
   /**
    * Return a valid mirror bit mask array (unmanaged kokkos view on device)
