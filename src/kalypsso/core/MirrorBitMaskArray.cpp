@@ -23,6 +23,7 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
   Lock,
   MeshMap<dim, device_t> &                           mesh_map,
   MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
+  NeighborConnectivity<dim, device_t> const &        mirror_connectivity,
   size_t                                             mask_id)
 {
   const auto num_mirrors = mesh_map.get_amr_mesh_info().local_num_mirrors();
@@ -34,6 +35,15 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
   const auto mirror_keys = mesh_map.mirror_orchard_keys();
   const auto keys = mesh_map.orchard_keys();
 
+  const auto neighbor_count = mirror_connectivity.neighbor_count();
+  const auto neighbor_octants_ids = mirror_connectivity.neighbor_octants_ids();
+  const auto global_offsets = mirror_connectivity.global_offsets();
+
+  const auto amr_mesh_info = mesh_map.get_amr_mesh_info();
+  const auto local_num_quadrants = amr_mesh_info.local_num_quadrants();
+  const auto local_num_ghosts = amr_mesh_info.local_num_ghosts();
+
+  const auto active_neighbors = mirror_quad_metadata.active_neighbors();
 
   if (config.type == +MirrorBitMaskArrayType::CELL_CENTER)
   {
@@ -53,6 +63,7 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
         const auto i_elem_offset = i_byte * 8;
 
         const auto mirror_key = mirror_keys(i_mirror);
+        const auto global_offset = global_offsets(i_mirror);
 
         // process 8 by 8 elements
         for (size_t i_elem = i_elem_offset; i_elem < i_elem_offset + 8; ++i_elem)
@@ -70,37 +81,40 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
             const auto cell_box = Box<dim>(convert_coord<dim, int32_t, real_t>(ijk),
                                            make_kokkos_array<real_t, dim>(ONE_F));
 
-            for (size_t i_neighbor = 0;
-                 i_neighbor < MirrorQuadrantUtilsMetadata<dim, device_t>::NEIGHBOR_STENCIL_SIZE;
-                 ++i_neighbor)
+            // for all mirror neighbors
+            for (size_t i_neighbor = 0; i_neighbor < neighbor_count(i_mirror); ++i_neighbor)
             {
-              const auto direction = utils::flat_index_to_direction<dim>(i_neighbor);
+              // octant id of neighbor
+              const auto i_oct_neigh = neigh_octants_ids(global_offset + i_neighbor);
 
-              const auto index_neighbor =
-                i_neighbor +
-                MirrorQuadrantUtilsMetadata<dim, device_t>::NEIGHBOR_STENCIL_SIZE * i_mirror;
-              if (mirror_quad_metadata.active_neighbor(index_neighbor))
+              // check if neighbor is "active" (must be ghost which MPI owned match MPI rank
+              // associated to current mirror)
+              const auto ighost = i_oct_neigh - local_num_quadrants;
+              const auto is_not_outside = ighost < local_num_ghosts;
+              //   if (m_ghost_quadrant_mpi_ranks(ighost) == m_mirror_quadrant_mpi_ranks(mirror_id))
+
+              if (active_neighbor(global_offset + i_neighbor))
               {
-                const auto neighbor_i_oct =
-                  mirror_quad_metadata.mirror_neighbor_index(i_mirror, direction);
-                const auto neighbor_key = keys(neighbor_i_oct);
-                //  const auto neighbor_box = make_neighbor_quadrant_ghost_box();
-                auto neighbor_box =
-                  Box<dim>(convert_coord<dim, int32_t, real_t>(config.shift),
-                           convert_coord<dim, int32_t, real_t>(config.ghost_sizes));
-                const auto level = orchard_key_t<dim>::level(mirror_key);
-                const auto level_neigh = orchard_key_t<dim>::level(neighbor_key);
-                if (level_neigh > level)
-                {
-                  neighbor_box.homothety(0.5);
-                }
-                else if (level_neigh < level)
-                {
-                  neighbor_box.homothety(2.0);
-                }
-                else
-                {
-                }
+                // const auto neighbor_i_oct =
+                //   mirror_quad_metadata.mirror_neighbor_index(i_mirror, direction);
+                // const auto neighbor_key = keys(neighbor_i_oct);
+                // //  const auto neighbor_box = make_neighbor_quadrant_ghost_box();
+                // auto neighbor_box =
+                //   Box<dim>(convert_coord<dim, int32_t, real_t>(config.shift),
+                //            convert_coord<dim, int32_t, real_t>(config.ghost_sizes));
+                // const auto level = orchard_key_t<dim>::level(mirror_key);
+                // const auto level_neigh = orchard_key_t<dim>::level(neighbor_key);
+                // if (level_neigh > level)
+                // {
+                //   neighbor_box.homothety(0.5);
+                // }
+                // else if (level_neigh < level)
+                // {
+                //   neighbor_box.homothety(2.0);
+                // }
+                // else
+                // {
+                // }
                 // TODO
               }
             } // end for i_neighbor
@@ -200,7 +214,8 @@ template <size_t dim, typename device_t>
 void
 MirrorBitMaskArray<dim, device_t>::update_all_masks(
   MeshMap<dim, device_t> &                           mesh_map,
-  MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata)
+  MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
+  NeighborConnectivity<dim, device_t> const &        mirror_connectivity)
 {
   // 1. resize configs array on device
   m_mirror_bit_mask_configs.resize(m_num_mirror_bit_mask);
