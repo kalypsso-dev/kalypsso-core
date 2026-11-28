@@ -124,7 +124,7 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update(
   MeshMap<dim, device_t> const &              mesh_map,
   AMRmesh<dim> const &                        amr_mesh,
   NeighborConnectivity<dim, device_t> const & mirror_connectivity,
-  ConfigMap const &                           config_map)
+  [[maybe_unused]] ConfigMap const &          config_map)
 {
   // update mirror global indexes
   update_mirror_global_indexes(mesh_map, amr_mesh);
@@ -133,32 +133,49 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update(
   update_ghost_mpi_ranks(amr_mesh);
   update_mirror_mpi_ranks(amr_mesh);
 
-  const auto mirror_conn_table = mirror_connectivity.neighbor_octants_ids();
-  const auto total_number_of_neighbors = mirror_conn_table.size();
+  const auto neighbor_octants_ids = mirror_connectivity.neighbor_octants_ids();
+  const auto total_number_of_neighbors = neighbor_octants_ids.size();
 
   m_active_neighbors.resize(total_number_of_neighbors);
+
+  const auto global_offsets = mirror_connectivity.global_offsets();
+  const auto mirror_owner = mirror_connectivity.quadrant_owner();
+
+  const auto amr_mesh_info = mesh_map.get_amr_mesh_info();
+  const auto local_num_quadrants = amr_mesh_info.local_num_quadrants();
+  const auto local_num_ghosts = amr_mesh_info.local_num_ghosts();
 
   Kokkos::parallel_for(
     "compute active neighbor flags",
     Kokkos::RangePolicy<exec_space>(0, total_number_of_neighbors),
-    KOKKOS_LAMBDA(const size_t index){
+    KOKKOS_LAMBDA(const size_t index) {
       // mapping is index = neighbor_index + NEIGHBOR_STENCIL_SIZE * mirror_id
       // const auto mirror_id = index / NEIGHBOR_STENCIL_SIZE;
       // const auto neighbor_index = index - mirror_id * NEIGHBOR_STENCIL_SIZE;
 
+      const auto mirror_id = mirror_owner(index);
 
-      // auto is_active = false;
-      // // active neighbors are neighbors that are ghost, and the mpi rank is equal to the rank
-      // // attached to current mirror.
-      // if (cell_loc_neigh.iOct >= local_num_quadrants and !cell_loc_neigh.is_outside_domain)
-      // {
-      //   auto ighost = cell_loc_neigh.iOct - local_num_quadrants;
-      //   if (m_ghost_quadrant_mpi_ranks(ighost) == m_mirror_quadrant_mpi_ranks(mirror_id))
-      //   {
-      //     is_active = true;
-      //   }
-      // }
-      // m_active_neighbors(index) = is_active;
+      // const auto global_offset = global_offsets(mirror_id);
+      // const auto i_neighbor = index - global_offset;
+
+      const auto i_oct_neigh = neighbor_octants_ids(index);
+
+      auto is_active = false;
+      // active neighbors are neighbors that are ghost, and the mpi rank is equal to the rank
+      // attached to current mirror.
+
+      const auto ighost = i_oct_neigh - local_num_quadrants;
+      const auto is_not_outside = ighost < local_num_ghosts;
+      const auto is_ghost = i_oct_neigh >= local_num_quadrants;
+
+      if (is_ghost and is_not_outside)
+      {
+        if (m_ghost_quadrant_mpi_ranks(ighost) == m_mirror_quadrant_mpi_ranks(mirror_id))
+        {
+          is_active = true;
+        }
+      }
+      m_active_neighbors(index) = is_active;
     });
 
 } // MirrorQuadrantUtilsMetadata<dim, device_t>::update

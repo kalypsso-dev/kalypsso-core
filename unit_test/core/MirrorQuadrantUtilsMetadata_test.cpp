@@ -88,6 +88,14 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
   mirror_quadrant_utils_metadata.update(*mesh_map, amr_mesh, neighbor_connectivity, config_map);
 
+  const auto global_offsets = neighbor_connectivity.global_offsets();
+  const auto neighbor_counts = neighbor_connectivity.neighbor_count();
+  const auto neighbor_octants_ids = neighbor_connectivity.neighbor_octants_ids();
+
+  const auto mirror_global_indexes = mirror_quadrant_utils_metadata.mirror_global_indexes();
+  const auto mirror_quadrant_mpi_ranks = mirror_quadrant_utils_metadata.mirror_quadrant_mpi_ranks();
+  const auto active_neighbors = mirror_quadrant_utils_metadata.active_neighbors();
+
   {
     // for testing DataArrayBlock
     auto userdata_block_cell = initial_amr_setup.setup_initial_data_block_new(orchard_keys_device);
@@ -108,22 +116,24 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
       const uint32_t iOct = 1284;
       for (int mirror_id = 0; mirror_id < orchard_keys_mirror.size(); ++mirror_id)
       {
-        // auto global_index = mirror_quadrant_utils_metadata.mirror_neighbor_index(mirror_id, 0,
-        // 0);
-        //  if (global_index == iOct)
-        //  {
-        //    for (int j = -1; j < 2; ++j)
-        //      for (int i = -1; i < 2; ++i)
-        //        printf("mirror_id = %d global_id=%ld mirror_rank=%d dir=%d,%d neighbor_index=%ld "
-        //               "active=%d\n",
-        //               mirror_id,
-        //               mirror_quadrant_utils_metadata.mirror_neighbor_index(mirror_id, 0, 0),
-        //               mirror_quadrant_utils_metadata.mirror_quadrant_mpi_ranks()(mirror_id),
-        //               i,
-        //               j,
-        //               mirror_quadrant_utils_metadata.mirror_neighbor_index(mirror_id, i, j),
-        //               mirror_quadrant_utils_metadata.active_neigbor(mirror_id, i, j));
-        //  }
+        auto i_oct_mirror = mirror_global_indexes(mirror_id);
+        KALYPSSO_INFO_ALL("mirror_id {} i_oct_mirror {}", mirror_id, i_oct_mirror);
+        if (i_oct_mirror == iOct)
+        {
+          for (size_t i_neighbor = 0; i_neighbor < neighbor_counts(mirror_id); ++i_neighbor)
+          {
+            KALYPSSO_INFO_ALL(
+              "mirror_id = {} global_id={} mirror_rank={} "
+              "neighbor_index={} neighbor_count={} i_oct_neigh={} is_active_neighbor={}",
+              mirror_id,
+              i_oct_mirror,
+              mirror_quadrant_mpi_ranks(mirror_id),
+              i_neighbor,
+              neighbor_counts(mirror_id),
+              neighbor_octants_ids(global_offsets(mirror_id) + i_neighbor),
+              active_neighbors(global_offsets(mirror_id) + i_neighbor));
+          }
+        }
       }
     }
   } // dim ==2

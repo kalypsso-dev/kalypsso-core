@@ -202,24 +202,28 @@ public:
   //! destructor.
   ~MirrorQuadrantUtilsMetadata() = default;
 
-  DataArray<int32_t, device_t> const &
-  ghost_quadrant_mpi_ranks()
+  auto const &
+  ghost_quadrant_mpi_ranks() const
   {
     return m_ghost_quadrant_mpi_ranks;
   }
 
-  DataArray<int32_t, device_t> const &
-  mirror_quadrant_mpi_ranks()
+  auto const &
+  mirror_quadrant_mpi_ranks() const
   {
     return m_mirror_quadrant_mpi_ranks;
   }
 
-  // ====================================================================
-  // ====================================================================
-  DataArray<iOct_t, device_t> const &
-  mirror_global_indexes()
+  auto const &
+  mirror_global_indexes() const
   {
     return m_mirror_global_indexes;
+  }
+
+  auto const &
+  active_neighbors() const
+  {
+    return m_active_neighbors;
   }
 
   // ====================================================================
@@ -238,98 +242,6 @@ public:
          AMRmesh<dim> const &                        amr_mesh,
          NeighborConnectivity<dim, device_t> const & mirror_connectivity,
          ConfigMap const &                           config_map);
-
-
-  // /**
-  //  * \brief Return index of neighbor quadrant to a given mirror in a given direction
-  //  *
-  //  * \param[in] mirror_id
-  //  * \param[in] dir_x direction along X pointing to neighbor quadrant
-  //  * \param[in] dir_y direction along Y pointing to neighbor quadrant
-  //  *
-  //  */
-  // template <size_t dim_ = dim, std::enable_if_t<(dim_ == 2), bool> = true>
-  // KOKKOS_FUNCTION auto
-  // mirror_neighbor_index(iOct_t mirror_id, int32_t dir_x, int32_t dir_y) const -> iOct_t
-  // {
-  //   return m_mirror_index_to_neighbor_global_index(mirror_id * NEIGHBOR_STENCIL_SIZE +
-  //                                                  utils::direction_to_flat_index(dir_x, dir_y));
-  // }
-
-  // /**
-  //  * \brief Return index of neighbor quadrant to a given mirror in a given direction
-  //  *
-  //  * \param[in] mirror_id
-  //  * \param[in] dir_x direction along X pointing to neighbor quadrant
-  //  * \param[in] dir_y direction along Y pointing to neighbor quadrant
-  //  * \param[in] dir_z direction along Z pointing to neighbor quadrant
-  //  *
-  //  */
-  // template <size_t dim_ = dim, std::enable_if_t<(dim_ == 3), bool> = true>
-  // KOKKOS_FUNCTION auto
-  // mirror_neighbor_index(iOct_t mirror_id, int32_t dir_x, int32_t dir_y, int32_t dir_z) const
-  //   -> iOct_t
-  // {
-  //   return m_mirror_index_to_neighbor_global_index(
-  //     mirror_id * NEIGHBOR_STENCIL_SIZE + utils::direction_to_flat_index(dir_x, dir_y, dir_z));
-  // }
-
-  // /**
-  //  * \brief Return index of neighbor quadrant to a given mirror in a given direction
-  //  *
-  //  * \param[in] mirror_id
-  //  * \param[in] dir direction pointing to neighbor quadrant
-  //  *
-  //  */
-  // KOKKOS_FUNCTION auto
-  // mirror_neighbor_index(iOct_t mirror_id, shift_t<dim> const & dir) const -> iOct_t
-  // {
-  //   return m_mirror_index_to_neighbor_global_index(mirror_id * NEIGHBOR_STENCIL_SIZE +
-  //                                                  utils::direction_to_flat_index(dir));
-  // }
-
-  // /**
-  //  * \brief Return boolean value indicating if the neighbor octant in a given direction is active
-  //  * (i.e. we need to send data to).
-  //  *
-  //  * \param[in] mirror_id
-  //  * \param[in] dir_x direction along X pointing to neighbor quadrant
-  //  * \param[in] dir_y direction along Y pointing to neighbor quadrant
-  //  */
-  // template <size_t dim_ = dim, std::enable_if_t<(dim_ == 2), bool> = true>
-  // KOKKOS_FUNCTION auto
-  // active_neigbor(iOct_t mirror_id, int32_t dir_x, int32_t dir_y) const -> bool
-  // {
-  //   return m_active_neighbors(mirror_id * NEIGHBOR_STENCIL_SIZE +
-  //                             utils::direction_to_flat_index(dir_x, dir_y));
-  // }
-
-  // /**
-  //  * \brief Return boolean value indicating if the neighbor octant in a given direction is active
-  //  * (i.e. we need to send data to).
-  //  *
-  //  * \param[in] mirror_id
-  //  * \param[in] dir_x direction along X pointing to neighbor quadrant
-  //  * \param[in] dir_y direction along Y pointing to neighbor quadrant
-  //  * \param[in] dir_z direction along Z pointing to neighbor quadrant
-  //  */
-  // template <size_t dim_ = dim, std::enable_if_t<(dim_ == 3), bool> = true>
-  // KOKKOS_FUNCTION auto
-  // active_neighbor(iOct_t mirror_id, int32_t dir_x, int32_t dir_y, int32_t dir_z) const -> bool
-  // {
-  //   return m_active_neighbors(mirror_id * NEIGHBOR_STENCIL_SIZE +
-  //                             utils::direction_to_flat_index(dir_x, dir_y, dir_z));
-  // }
-
-  /**
-   * \brief Return boolean value indicating if the neighbor octant in a given direction is active
-   * (i.e. we need to send data to).
-   */
-  KOKKOS_FUNCTION auto
-  active_neighbor(size_t index) const
-  {
-    return m_active_neighbors(index);
-  }
 
 }; // class MirrorQuadrantUtilsMetadata
 
