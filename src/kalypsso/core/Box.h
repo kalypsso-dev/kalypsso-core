@@ -191,7 +191,7 @@ public:
       m_origin[IZ] *= scale_factor;
   }
 
-  //! Create an new box s the intersection of current box with another
+  //! Create an new box that is the intersection of current box with another
   //!
   //! \param[in] other another box
   KOKKOS_INLINE_FUNCTION Box<dim>
