@@ -195,7 +195,7 @@ public:
   //!
   //! \param[in] other another box
   KOKKOS_INLINE_FUNCTION Box<dim>
-                         intersect(Box<dim> const & other)
+                         intersect_box(Box<dim> const & other) const
   {
     auto b = Box<dim>();
 
@@ -212,22 +212,35 @@ public:
                  b.origin()[IY],
                  b.shape()[IY]);
     if constexpr (dim == 3)
+    {
       intersect_1d(m_origin[IZ],
                    m_shape[IZ],
                    other.origin()[IZ],
                    other.shape()[IZ],
                    b.origin()[IZ],
                    b.shape()[IZ]);
+    }
 
     return b;
 
-  } // intersect
+  } // intersect_box
+
+  //! Return true if the intersection of current box with another is non empty
+  //!
+  //! \param[in] other another box
+  KOKKOS_INLINE_FUNCTION bool
+  intersect(Box<dim> const & other) const
+  {
+    const auto b = intersect_box(other);
+    if (b.area() > 0)
+      return true;
+    return false;
+  }
 
   //! Create an new box s the intersection of current box with another
   //!
-  KOKKOS_INLINE_FUNCTION
-  real_t
-  area()
+  KOKKOS_INLINE_FUNCTION real_t
+  area() const
   {
     if constexpr (dim == 2)
       return m_shape[IX] * m_shape[IY];
