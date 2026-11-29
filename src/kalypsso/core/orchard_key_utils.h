@@ -114,6 +114,9 @@ outside_key_to_vertex_coord(uint64_t key, bool centering, brick_size_t<dim> bric
 
 // =============================================================================
 // =============================================================================
+/**
+ * Compute cell cell center coordinates in vertex (P'est connectivity) space.
+ */
 template <size_t dim>
 KOKKOS_INLINE_FUNCTION Kokkos::Array<real_t, dim>
 orchard_key_to_cell_coord(uint64_t key, Kokkos::Array<int32_t, dim> cell_indexes, int block_size)
@@ -181,7 +184,7 @@ KOKKOS_INLINE_FUNCTION Kokkos::Array<real_t, dim>
 
   return res;
 
-} // orchard_key_to_cell_coord
+} // orchard_key_to_corner_coord
 
 // =============================================================================
 // =============================================================================
