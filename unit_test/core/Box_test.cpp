@@ -99,7 +99,7 @@ TEST(kalypsso_core_box, test_intersection)
 
     auto b1 = Box(origin1, shape1);
 
-    auto b2 = b0.intersect(b1);
+    auto b2 = b0.intersect_box(b1);
 
     EXPECT_EQ(b2.area() > 0, true);
     EXPECT_REAL_EQ(b2.area(), 32.0);
@@ -111,7 +111,7 @@ TEST(kalypsso_core_box, test_intersection)
 
     auto b1 = Box(origin1, shape1);
 
-    auto b2 = b0.intersect(b1);
+    auto b2 = b0.intersect_box(b1);
 
     EXPECT_EQ(b2.area() > 0, false);
   }
@@ -122,7 +122,7 @@ TEST(kalypsso_core_box, test_intersection)
 
     auto b1 = Box(origin1, shape1);
 
-    auto b2 = b0.intersect(b1);
+    auto b2 = b0.intersect_box(b1);
 
     EXPECT_EQ(b2.area() > 0, true);
     EXPECT_REAL_EQ(b2.area(), 20.0);
@@ -134,7 +134,7 @@ TEST(kalypsso_core_box, test_intersection)
 
     auto b1 = Box(origin1, shape1);
 
-    auto b2 = b0.intersect(b1);
+    auto b2 = b0.intersect_box(b1);
 
     EXPECT_EQ(b2.area() > 0, true);
     EXPECT_REAL_EQ(b2.area(), 64.0);
@@ -146,7 +146,7 @@ TEST(kalypsso_core_box, test_intersection)
 
     auto b1 = Box(origin1, shape1);
 
-    auto b2 = b0.intersect(b1);
+    auto b2 = b0.intersect_box(b1);
 
     EXPECT_EQ(b2.area() > 0, false);
     EXPECT_REAL_EQ(b2.area(), 0.0);
@@ -158,7 +158,7 @@ TEST(kalypsso_core_box, test_intersection)
 
     auto b1 = Box(origin1, shape1);
 
-    auto b2 = b0.intersect(b1);
+    auto b2 = b0.intersect_box(b1);
 
     EXPECT_EQ(b2.area() > 0, true);
     EXPECT_REAL_EQ(b2.area(), 4.0);
