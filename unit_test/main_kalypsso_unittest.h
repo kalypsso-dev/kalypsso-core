@@ -10,6 +10,11 @@
 #include <Kokkos_Core.hpp>
 #include "kalypsso/utils/mpi/ParallelEnv.h"
 
+#ifdef KALYPSSO_CORE_USE_CPPTRACE
+#  include <kalypsso/core/cpptrace_utils.h>
+#endif // KALYPSSO_CORE_USE_CPPTRACE
+
+
 namespace kalypsso
 {
 extern ParallelEnv ** g_par_env_ptr;
@@ -31,6 +36,10 @@ public:
       // handle both MPI and Kokkos resources initialization
       m_par_env_ptr = new kalypsso::ParallelEnv(*kalypsso::global_argc, *kalypsso::global_argv);
       kalypsso::g_par_env_ptr = &m_par_env_ptr;
+
+#ifdef KALYPSSO_CORE_USE_CPPTRACE
+      kalypsso::cpptrace_initialize();
+#endif // KALYPSSO_CORE_USE_CPPTRACE
     }
   }
   void
