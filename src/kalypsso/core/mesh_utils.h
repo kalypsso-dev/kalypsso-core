@@ -91,11 +91,11 @@ struct Face
   is_face_along(face_t face)
   {
     if constexpr (dir == IX)
-      return face == Face::XMIN or Face::XMAX;
+      return face == Face::XMIN or face == Face::XMAX;
     else if constexpr (dir == IY)
-      return face == Face::YMIN or Face::YMAX;
+      return face == Face::YMIN or face == Face::YMAX;
     else if constexpr (dir == IZ)
-      return face == Face::ZMIN or Face::ZMAX;
+      return face == Face::ZMIN or face == Face::ZMAX;
     return false;
   }
 
