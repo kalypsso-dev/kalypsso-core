@@ -18,8 +18,15 @@
 #include <kalypsso/core/MeshMap.h> // for orchard_key_view_t, amr_map_t and access to mirror keys
 #include <kalypsso/core/MirrorQuadrantUtilsMetadata.h>
 #include <kalypsso/core/NeighborConnectivity.h>
+#include <kalypsso/core/Box.h>
 
 #include <../better-enums/enum.h>
+
+namespace kalypsso
+{
+
+namespace core
+{
 
 // clang-format off
 /**
@@ -35,12 +42,6 @@ BETTER_ENUM(MirrorBitMaskArrayType, uint8_t,
             FLUX_Y = 2,
             FLUX_Z = 3)
 // clang-format on
-
-namespace kalypsso
-{
-
-namespace core
-{
 
 // ====================================================================
 // ====================================================================
@@ -119,7 +120,28 @@ struct MirrorBitMaskConfig
     return num_bytes_per_mirror() * num_mirror_quadrants;
   }
 
+  //! print config
+  void
+  print()
+  {
+    KALYPSSO_INFO("Bit mask array config #{} offset={} size={} block_size= {} {} type={}",
+                  mirror_bit_mask_id,
+                  offset,
+                  size,
+                  block_sizes[IX],
+                  block_sizes[IY],
+                  type._to_string());
+  }
+
 }; // struct MirrorBitMaskConfig
+
+// ====================================================================
+// ====================================================================
+template <size_t dim>
+KOKKOS_FUNCTION auto
+make_neighbor_quadrant_ghost_box(key_t const &                    key,
+                                 key_t const &                    neigh_key,
+                                 MirrorBitMaskConfig<dim> const & config) -> Box<dim>;
 
 // ====================================================================
 // ====================================================================
@@ -172,6 +194,9 @@ public:
     Kokkos::View<storage_t *, device_t, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 
 private:
+  //! config map (input parameter)
+  ConfigMap const & m_config_map;
+
   //! raw storage for all mirror bit mask
   DataArray<storage_t, device_t> m_storage;
 
@@ -203,8 +228,9 @@ private:
 
 public:
   //! constructor
-  MirrorBitMaskArray()
-    : m_storage("MirrorBitMaskArray_storage", 0)
+  MirrorBitMaskArray(ConfigMap const & config_map)
+    : m_config_map(config_map)
+    , m_storage("MirrorBitMaskArray_storage", 0)
     , m_num_mirror_bit_mask(0)
     , m_mirror_bit_mask_configs("MirrorBitMaskConfigs", 8)
     , m_mirror_bit_mask_configs_host("MirrorBitMaskConfigs_host", 8) {};
@@ -238,6 +264,15 @@ public:
   size_t
   register_mirror_bit_mask(block_size_t<dim> const &      block_sizes,
                            MirrorBitMaskArrayType const & mirror_bit_mask_type);
+
+  /**
+   * Get mask config.
+   */
+  auto
+  mask_config(size_t mirror_bit_mask_id) const
+  {
+    return m_mirror_bit_mask_configs_host(mirror_bit_mask_id);
+  }
 
   /**
    * Recompute a mirror bit mask (after AMR cycle, the list of mirror octant changed)
@@ -279,12 +314,24 @@ public:
     KOKKOS_ASSERT((mirror_bit_mask_id < m_num_mirror_bit_mask) &&
                   "Invalid value for mirror_bit_mask_id");
 
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mirror_bit_mask_id).offset < m_storage.size() &&
+                  "Invalid storage size");
+
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mirror_bit_mask_id).offset +
+                      m_mirror_bit_mask_configs_host(mirror_bit_mask_id).size <=
+                    m_storage.size() &&
+                  "Invalid storage size");
+
     return bit_mask_view_t(m_storage.data() +
                              m_mirror_bit_mask_configs_host(mirror_bit_mask_id).offset,
                            m_mirror_bit_mask_configs_host(mirror_bit_mask_id).size);
   }
 
 }; // class MirrorBitMaskArray
+
+// explicit template instantiation
+extern template class MirrorBitMaskArray<2, kalypsso::DefaultDevice>;
+extern template class MirrorBitMaskArray<3, kalypsso::DefaultDevice>;
 
 } // namespace core
 

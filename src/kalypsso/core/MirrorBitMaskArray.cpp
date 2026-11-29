@@ -7,13 +7,45 @@
  */
 #include <kalypsso/core/MirrorBitMaskArray.h>
 
-#include <kalypsso/core/Box.h>
-
 namespace kalypsso
 {
 
 namespace core
 {
+
+// ====================================================================
+// ====================================================================
+template <size_t dim>
+KOKKOS_FUNCTION auto
+make_neighbor_quadrant_ghost_box(key_t const &                    key,
+                                 key_t const &                    neigh_key,
+                                 MirrorBitMaskConfig<dim> const & config) -> Box<dim>
+{
+  auto neighbor_box = Box<dim>(convert_coord<dim, int32_t, real_t>(config.shift),
+                               convert_coord<dim, int32_t, real_t>(config.ghost_sizes));
+
+  // use vertex coordinates
+  const auto dx_neigh = compute_cell_length<dim>(neigh_key, config.block_sizes[IX]);
+  neighbor_box.homothety(dx_neigh);
+
+  const auto level = orchard_key_t<dim>::level(key);
+  const auto level_neigh = orchard_key_t<dim>::level(neigh_key);
+
+  if (level_neigh > level)
+  {
+    neighbor_box.homothety(0.5);
+  }
+  else if (level_neigh < level)
+  {
+    neighbor_box.homothety(2.0);
+  }
+
+  const auto lower_left_coord_neigh = orchard_key_to_vertex_coord<dim>(neigh_key, false);
+  neighbor_box.translate(lower_left_coord_neigh);
+
+  return neighbor_box;
+
+} // make_neighbor_quadrant_ghost_box
 
 // ====================================================================
 // ====================================================================
@@ -39,16 +71,16 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
   const auto neighbor_octants_ids = mirror_connectivity.neighbor_octants_ids();
   const auto global_offsets = mirror_connectivity.global_offsets();
 
-  const auto amr_mesh_info = mesh_map.get_amr_mesh_info();
-  const auto local_num_quadrants = amr_mesh_info.local_num_quadrants();
-  const auto local_num_ghosts = amr_mesh_info.local_num_ghosts();
+  // const auto amr_mesh_info = mesh_map.get_amr_mesh_info();
+  // const auto local_num_quadrants = amr_mesh_info.local_num_quadrants();
+  // const auto local_num_ghosts = amr_mesh_info.local_num_ghosts();
 
   const auto active_neighbors = mirror_quad_metadata.active_neighbors();
 
   if (config.type == +MirrorBitMaskArrayType::CELL_CENTER)
   {
     auto   num_bytes_per_mirror = config.num_bytes_per_mirror();
-    size_t num_iterations = num_mirrors * num_bytes_per_mirror;
+    size_t num_iterations = static_cast<size_t>(num_mirrors) * num_bytes_per_mirror;
 
     Kokkos::parallel_for(
       "MirrorBitMaskArray<dim, device_t>::update_mask",
@@ -70,52 +102,40 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
         {
           if (i_elem < config.num_elements_per_mirror())
           {
-            auto ijk = cell_index_unravel(i_elem, config.block_sizes);
 
             // algorithm:
             // construct box corresponding to current cell element
             // for all active neighbor quadrant
             //   - construct box corresponding to stencil ghost shape
             //   - if current cell box intersects neighbor box, set bit mask to 1
+            // WARNING: here, for simplicity we use vertex space coordinates (not real space)
 
-            const auto cell_box = Box<dim>(convert_coord<dim, int32_t, real_t>(ijk),
-                                           make_kokkos_array<real_t, dim>(ONE_F));
+            const auto ijk =
+              cellindex_to_coord<dim>(static_cast<int32_t>(i_elem), config.block_sizes);
+            const auto xyz_lower_left =
+              orchard_key_to_corner_coord<dim>(mirror_key, ijk, config.block_sizes[IX], 0);
+            const auto dx_cell = compute_cell_length<dim>(mirror_key, config.block_sizes[IX]);
+
+            const auto cell_box = Box<dim>(xyz_lower_left, make_kokkos_array<dim, real_t>(dx_cell));
 
             // for all mirror neighbors
             for (size_t i_neighbor = 0; i_neighbor < neighbor_count(i_mirror); ++i_neighbor)
             {
               // octant id of neighbor
-              const auto i_oct_neigh = neigh_octants_ids(global_offset + i_neighbor);
+              const auto i_oct_neigh = neighbor_octants_ids(global_offset + i_neighbor);
 
               // check if neighbor is "active" (must be ghost which MPI owned match MPI rank
               // associated to current mirror)
-              const auto ighost = i_oct_neigh - local_num_quadrants;
-              const auto is_not_outside = ighost < local_num_ghosts;
-              //   if (m_ghost_quadrant_mpi_ranks(ighost) == m_mirror_quadrant_mpi_ranks(mirror_id))
-
-              if (active_neighbor(global_offset + i_neighbor))
+              if (active_neighbors(global_offset + i_neighbor))
               {
-                // const auto neighbor_i_oct =
-                //   mirror_quad_metadata.mirror_neighbor_index(i_mirror, direction);
-                // const auto neighbor_key = keys(neighbor_i_oct);
-                // //  const auto neighbor_box = make_neighbor_quadrant_ghost_box();
-                // auto neighbor_box =
-                //   Box<dim>(convert_coord<dim, int32_t, real_t>(config.shift),
-                //            convert_coord<dim, int32_t, real_t>(config.ghost_sizes));
-                // const auto level = orchard_key_t<dim>::level(mirror_key);
-                // const auto level_neigh = orchard_key_t<dim>::level(neighbor_key);
-                // if (level_neigh > level)
-                // {
-                //   neighbor_box.homothety(0.5);
-                // }
-                // else if (level_neigh < level)
-                // {
-                //   neighbor_box.homothety(2.0);
-                // }
-                // else
-                // {
-                // }
-                // TODO
+                const auto neigh_key = keys(i_oct_neigh);
+                const auto neighbor_box =
+                  make_neighbor_quadrant_ghost_box(mirror_key, neigh_key, config);
+                if (cell_box.intersect(neighbor_box))
+                {
+                  const auto i_bit = i_elem - i_elem_offset;
+                  res |= (uint8_t{ 1 } << i_bit);
+                }
               }
             } // end for i_neighbor
           } // end if i_elem
@@ -134,7 +154,6 @@ void
 MirrorBitMaskArray<dim, device_t>::reset(size_t num_mirrors)
 {
   // update offsets and sizes (on host)
-  size_t accum = 0;
   m_mirror_bit_mask_configs_host(0).offset = 0;
   m_mirror_bit_mask_configs_host(0).size =
     m_mirror_bit_mask_configs_host(0).bit_mask_size_in_bytes(num_mirrors);
@@ -149,7 +168,8 @@ MirrorBitMaskArray<dim, device_t>::reset(size_t num_mirrors)
   }
 
   // copy back configs on device
-  Kokkos::deep_copy(m_mirror_bit_mask_configs, m_mirror_bit_mask_configs_host);
+  Kokkos::deep_copy(m_mirror_bit_mask_configs.logical_view(),
+                    m_mirror_bit_mask_configs_host.logical_view());
 
   // compute total size and resize storage
   size_t total_size = 0;
@@ -159,6 +179,11 @@ MirrorBitMaskArray<dim, device_t>::reset(size_t num_mirrors)
   }
 
   m_storage.resize(total_size);
+
+  for (size_t i_mask = 0; i_mask < m_num_mirror_bit_mask; ++i_mask)
+  {
+    // m_mirror_bit_mask_configs_host(i_mask).print();
+  }
 
 } // MirrorBitMaskArray<dim, device_t>::recompute_mask_offsets
 
@@ -197,9 +222,6 @@ MirrorBitMaskArray<dim, device_t>::register_mirror_bit_mask(
   block_size_t<dim> const &      block_sizes,
   MirrorBitMaskArrayType const & mirror_bit_mask_type)
 {
-  // get new mirror mirror bit mask id
-  auto mirror_bit_mask_id = m_num_mirror_bit_mask;
-
   // special case when dealing with a flux array
   const auto shift = get_shift<dim>(0);
   const auto ghost_sizes = get_block_size<dim>(0);
@@ -224,15 +246,19 @@ MirrorBitMaskArray<dim, device_t>::update_all_masks(
   // - recompute all offsets and sizes (and update configs on device)
   // - copy configuration on device
   // - resize storage
-  reset(mesh_map.get_amr_mesh_info().local_num_mirrors());
+  reset(static_cast<size_t>(mesh_map.get_amr_mesh_info().local_num_mirrors()));
 
   // 3. recompute mask pattern
-  for (size_t i_mask = 0; i_mask > m_num_mirror_bit_mask; ++i_mask)
+  for (size_t i_mask = 0; i_mask < m_num_mirror_bit_mask; ++i_mask)
   {
-    update_mask(Lock{}, mesh_map, mirror_quad_metadata, i_mask);
+    update_mask(Lock{}, mesh_map, mirror_quad_metadata, mirror_connectivity, i_mask);
   }
 
 } // MirrorBitMaskArray<dim, device_t>::update_all_masks
+
+// explicit template instantiation
+template class MirrorBitMaskArray<2, kalypsso::DefaultDevice>;
+template class MirrorBitMaskArray<3, kalypsso::DefaultDevice>;
 
 } // namespace core
 
