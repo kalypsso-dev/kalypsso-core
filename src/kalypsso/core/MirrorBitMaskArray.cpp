@@ -185,7 +185,7 @@ MirrorBitMaskArray<dim, device_t>::reset(size_t num_mirrors)
     // m_mirror_bit_mask_configs_host(i_mask).print();
   }
 
-} // MirrorBitMaskArray<dim, device_t>::recompute_mask_offsets
+} // MirrorBitMaskArray<dim, device_t>::reset
 
 // ====================================================================
 // ====================================================================
