@@ -109,6 +109,13 @@ InitialAMRSetup<dim, device_t, Function>::setup_initial_mesh(bool norefine)
     }
     p4est::Wrapper<dim>::coarsen(forest, 1, coarsen_normal_fn<dim>, nullptr);
     p4est::Wrapper<dim>::balance(forest, p4est::Wrapper<dim>::CONNECT_FULL, nullptr);
+    const auto do_load_balancing =
+      m_config_map.getBool("run", "do_initial_load_balancing_in_unit_test", false);
+    if (do_load_balancing)
+    {
+      const int allow_for_coarsening = 1;
+      p4est::Wrapper<dim>::partition(forest, allow_for_coarsening, nullptr);
+    }
   }
 
   // init mesh ghost
