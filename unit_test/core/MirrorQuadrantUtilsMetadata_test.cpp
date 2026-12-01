@@ -100,7 +100,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
     // for testing DataArrayBlock
     auto userdata_block_cell = initial_amr_setup.setup_initial_data_block_new(orchard_keys_device);
 
-    std::string filename = dim == 2 ? "StencilHelper_test_2d" : "StencilHelper_test_3d";
+    std::string filename = dim == 2 ? "mirror_test_2d" : "mirror_test_3d";
 
     // provide mapping between variables Id and variables names
     const Hydro_t model(dim);
@@ -166,14 +166,14 @@ TEST(kalypsso_shared, mirror_quadrant_utils_metadata)
 
   {
     // run a 2d test
-    ConfigMap config_map = broadcast_parameters("./StencilHelper_2d.ini");
+    ConfigMap config_map = broadcast_parameters("./mirror_test_2d.ini");
     kalypsso::run_test<2, kalypsso::HostDevice>(par_env, config_map);
   }
 
   // TODO make 3d mesh smaller (currently much too large for unit testing)
   {
     // run a 3d test
-    ConfigMap config_map = broadcast_parameters("./StencilHelper_3d.ini");
+    ConfigMap config_map = broadcast_parameters("./mirror_test_3d.ini");
     kalypsso::run_test<3, kalypsso::HostDevice>(par_env, config_map);
   }
 

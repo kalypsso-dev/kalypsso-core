@@ -117,7 +117,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
     // for testing DataArrayBlock
     auto userdata_block_cell = initial_amr_setup.setup_initial_data_block_new(orchard_keys_device);
 
-    std::string filename = dim == 2 ? "StencilHelper_test_2d" : "StencilHelper_test_3d";
+    std::string filename = dim == 2 ? "mirror_test_2d" : "mirror_test_3d";
 
     // provide mapping between variables Id and variables names
     const Hydro_t model(dim);
@@ -176,15 +176,51 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
   } // dim ==2
   else if constexpr (dim == 3)
   {
-    // if (par_env.rank() == 0)
-    // {
-    //   for (int mirror_id = 0; mirror_id < orchard_keys_mirror.size(); ++mirror_id)
-    //   {
-    //     printf("mirror_id = %d global_id=%ld\n",
-    //            mirror_id,
-    //            mirror_quadrant_utils_metadata.mirror_neighbor_index(mirror_id, 0, 0));
-    //   }
-    // }
+    if (par_env.rank() == 0)
+    {
+      const auto     mask = mirror_bit_mask_array.get_mirror_bit_mask(0);
+      const auto     mask_config = mirror_bit_mask_array.mask_config(0);
+      const uint32_t iOct = 27;
+      for (int mirror_id = 0; mirror_id < orchard_keys_mirror.size(); ++mirror_id)
+      {
+        auto i_oct_mirror = mirror_global_indexes(mirror_id);
+        KALYPSSO_INFO_ALL("mirror_id {} i_oct_mirror {}", mirror_id, i_oct_mirror);
+        if (i_oct_mirror == iOct)
+        {
+          for (size_t i_neighbor = 0; i_neighbor < neighbor_counts(mirror_id); ++i_neighbor)
+          {
+            KALYPSSO_INFO_ALL(
+              "mirror_id = {} global_id={} mirror_rank={} "
+              "neighbor_index={} neighbor_count={} i_oct_neigh={} is_active_neighbor={}",
+              mirror_id,
+              i_oct_mirror,
+              mirror_quadrant_mpi_ranks(mirror_id),
+              i_neighbor,
+              neighbor_counts(mirror_id),
+              neighbor_octants_ids(global_offsets(mirror_id) + i_neighbor),
+              active_neighbors(global_offsets(mirror_id) + i_neighbor));
+          }
+          // print mask
+          const auto mirror_offset = mask_config.num_bytes_per_mirror() * mirror_id;
+
+          const auto k = 0;
+          for (int j = block_sizes[IY] - 1; j >= 0; --j)
+          {
+            printf("Mirror mask j = %d ", j);
+            for (int i = block_sizes[IX] - 1; i >= 0; --i)
+            {
+              const auto ielem = i + block_sizes[IX] * j + block_sizes[IX] * block_sizes[IY] * k;
+              const auto byte = ielem / 8;
+              const auto bit = ielem - 8 * byte;
+              const auto tmp = mask(mirror_offset + byte);
+              const auto value = (tmp >> bit) & 0x1;
+              printf(" | i=%d mask=%d |", i, value);
+            }
+            printf("\n");
+          }
+        }
+      }
+    }
   } // dim == 3
 
 } // run_test
@@ -203,14 +239,14 @@ TEST(kalypsso_core, mirror_bitmask_array)
 
   {
     // run a 2d test
-    ConfigMap config_map = broadcast_parameters("./StencilHelper_2d.ini");
+    ConfigMap config_map = broadcast_parameters("./mirror_test_2d.ini");
     kalypsso::run_test<2, kalypsso::HostDevice>(par_env, config_map);
   }
 
   // TODO make 3d mesh smaller (currently much too large for unit testing)
   {
     // run a 3d test
-    ConfigMap config_map = broadcast_parameters("./StencilHelper_3d.ini");
+    ConfigMap config_map = broadcast_parameters("./mirror_test_3d.ini");
     kalypsso::run_test<3, kalypsso::HostDevice>(par_env, config_map);
   }
 

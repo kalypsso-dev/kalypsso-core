@@ -83,7 +83,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
     // for testing DataArrayBlock
     auto userdata_block_cell = initial_amr_setup.setup_initial_data_block_new(orchard_keys_device);
 
-    std::string filename = dim == 2 ? "StencilHelper_test_2d" : "StencilHelper_test_3d";
+    std::string filename = dim == 2 ? "mirror_test_2d" : "mirror_test_3d";
 
     // provide mapping between variables Id and variables names
     const Hydro_t model(dim);
@@ -141,12 +141,14 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
               break;
             }
           }
-          KALYPSSO_INFO_ALL(
-            "global_index={} mirror_id = {} number of neighbors = {} - mirror_size: {}",
-            global_index,
-            mirror_id,
-            neighbor_counts(mirror_id),
-            orchard_keys_mirror.size());
+          KALYPSSO_INFO_ALL("global_index={} mirror_id = {} number of neighbors = {} - mirror_size "
+                            "= {} - local_num_quadrants = {} - local_num_ghost = {}",
+                            global_index,
+                            mirror_id,
+                            neighbor_counts(mirror_id),
+                            orchard_keys_mirror.size(),
+                            amr_mesh.local_num_quadrants(),
+                            amr_mesh.local_num_ghosts());
 
           KOKKOS_IF_ON_HOST(if ((par_env.rank() == 0 and (mirror_id >= 63 and mirror_id < 67)) or
                                 (par_env.rank() == 1 and mirror_id == 440)) {
@@ -174,7 +176,41 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
       {
         for (int mirror_id = 0; mirror_id < orchard_keys_mirror.size(); ++mirror_id)
         {
-          printf("mirror_id = %d number of neighbors=%d\n", mirror_id, neighbor_counts(mirror_id));
+          auto   mirror_key = orchard_keys_mirror(mirror_id);
+          size_t global_index = 0;
+          for (size_t ig = 0; ig < orchard_keys_device.size(); ++ig)
+          {
+            if (orchard_keys_device(ig) == mirror_key)
+            {
+              global_index = ig;
+              break;
+            }
+          }
+          KALYPSSO_INFO_ALL("global_index={} mirror_id = {} number of neighbors = {} - "
+                            "mirror_size: {} - local_num_quadrants = {} - local_num_ghost = {}",
+                            global_index,
+                            mirror_id,
+                            neighbor_counts(mirror_id),
+                            orchard_keys_mirror.size(),
+                            amr_mesh.local_num_quadrants(),
+                            amr_mesh.local_num_ghosts());
+
+          KOKKOS_IF_ON_HOST(if ((par_env.rank() == 0 and mirror_id == 25)) {
+            const auto num_neighbors = neighbor_counts(mirror_id);
+            for (uint8_t ineigh = 0; ineigh < num_neighbors; ++ineigh)
+            {
+              const auto global_offset = global_offsets(mirror_id);
+              KALYPSSO_INFO_ALL("mpi rank={} global_index={} iOct={} count={} ineigh={} "
+                                "neighhor_id={} quadrant_owner={}",
+                                par_env.rank(),
+                                global_index,
+                                mirror_id,
+                                num_neighbors,
+                                ineigh,
+                                neighbor_octants_ids(global_offset + ineigh),
+                                mirror_owner(global_offset + ineigh));
+            }
+          })
         }
       }
     } // dim == 3
@@ -204,14 +240,14 @@ TEST(kalypsso_core, compute_number_of_neighbors_of_quadrant)
 
     {
       // run a 2d test
-      ConfigMap config_map = broadcast_parameters("./StencilHelper_2d.ini");
+      ConfigMap config_map = broadcast_parameters("./mirror_test_2d.ini");
       kalypsso::run_test<2, kalypsso::HostDevice>(par_env, config_map);
     }
 
     // TODO make 3d mesh smaller (currently much too large for unit testing)
     {
       // run a 3d test
-      ConfigMap config_map = broadcast_parameters("./StencilHelper_3d.ini");
+      ConfigMap config_map = broadcast_parameters("./mirror_test_3d.ini");
       kalypsso::run_test<3, kalypsso::HostDevice>(par_env, config_map);
     }
   }
