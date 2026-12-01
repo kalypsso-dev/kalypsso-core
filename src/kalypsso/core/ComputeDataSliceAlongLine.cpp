@@ -510,7 +510,7 @@ ComputeDataSliceAlongLine<dim, device_t>::get_mid_box_end_point(const ConfigMap 
 // ================================================================================================
 // ================================================================================================
 template <size_t dim, typename device_t>
-void
+KOKKOS_FUNCTION void
 ComputeDataSliceAlongLine<dim, device_t>::operator()(const TagMarkCells,
                                                      const int32_t & i_global) const
 {
@@ -552,7 +552,7 @@ ComputeDataSliceAlongLine<dim, device_t>::operator()(const TagMarkCells,
 // ================================================================================================
 // ================================================================================================
 template <size_t dim, typename device_t>
-void
+KOKKOS_FUNCTION void
 ComputeDataSliceAlongLine<dim, device_t>::operator()(const TagWriteCellData,
                                                      const int32_t & i_global) const
 {
@@ -580,7 +580,7 @@ ComputeDataSliceAlongLine<dim, device_t>::operator()(const TagWriteCellData,
 // ================================================================================================
 // ================================================================================================
 template <size_t dim, typename device_t>
-void
+KOKKOS_FUNCTION void
 ComputeDataSliceAlongLine<dim, device_t>::operator()(const TagWriteFaceData,
                                                      const int32_t & i_global) const
 {

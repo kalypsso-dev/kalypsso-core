@@ -34,7 +34,7 @@
 #endif
 
 #ifdef KOKKOS_ENABLE_HIP
-// #  include "HIPAsyncTimer.h"
+#  include "HIPAsyncTimer.h"
 #endif
 
 #ifdef KALYPSSO_CORE_NVTX_ANNOTATION_ENABLED
@@ -84,7 +84,7 @@ private:
 #if defined(KOKKOS_ENABLE_CUDA)
   using DeviceTimer = CudaAsyncTimer;
 #elif defined(KOKKOS_ENABLE_HIP)
-  // using DeviceTimer = HIPAsyncTimer;
+  using DeviceTimer = HIPAsyncTimer;
 #else
   using DeviceTimer = HostTimer;
 #endif

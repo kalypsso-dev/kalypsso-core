@@ -112,7 +112,9 @@ public:
   // =========================================================================
   // =========================================================================
   //! destructor
-  virtual ~MeshGhostsExchanger() = default;
+  // not defaulted: a defaulted destructor would be a device function too with HIP (Views),
+  // referring to the device vtable of another translation unit (no relocatable device code)
+  virtual ~MeshGhostsExchanger() {}
 
   // =========================================================================
   // =========================================================================
