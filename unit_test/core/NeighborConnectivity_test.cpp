@@ -156,15 +156,23 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
             for (uint8_t ineigh = 0; ineigh < num_neighbors; ++ineigh)
             {
               const auto global_offset = global_offsets(mirror_id);
-              KALYPSSO_INFO_ALL("mpi rank={} global_index={} iOct={} count={} ineigh={} "
-                                "neighhor_id={} quadrant_owner={}",
-                                par_env.rank(),
-                                global_index,
-                                mirror_id,
-                                num_neighbors,
-                                ineigh,
-                                neighbor_octants_ids(global_offset + ineigh),
-                                mirror_owner(global_offset + ineigh));
+              const auto neigh_global_index = neighbor_octants_ids(global_offset + ineigh);
+              const auto neigh_key = orchard_keys_device(neigh_global_index);
+              const auto XYZ_corner = orchard_key_to_vertex_coord<dim>(neigh_key, false);
+              KALYPSSO_INFO_ALL(
+                "mpi rank={} global_index={} iOct={} count={} ineigh={} "
+                "neighhor_id={} quadrant_owner={} is_ghost={} neigh_key={:#X} x,y={},{}",
+                par_env.rank(),
+                global_index,
+                mirror_id,
+                num_neighbors,
+                ineigh,
+                neigh_global_index,
+                mirror_owner(global_offset + ineigh),
+                neigh_global_index >= amr_mesh.local_num_quadrants(),
+                neigh_key,
+                XYZ_corner[IX],
+                XYZ_corner[IY]);
             }
           })
         }
@@ -195,20 +203,29 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
                             amr_mesh.local_num_quadrants(),
                             amr_mesh.local_num_ghosts());
 
-          KOKKOS_IF_ON_HOST(if ((par_env.rank() == 0 and mirror_id == 25)) {
+          KOKKOS_IF_ON_HOST(if ((par_env.rank() == 0 and (mirror_id == 25 or mirror_id == 3))) {
             const auto num_neighbors = neighbor_counts(mirror_id);
             for (uint8_t ineigh = 0; ineigh < num_neighbors; ++ineigh)
             {
               const auto global_offset = global_offsets(mirror_id);
+              const auto neigh_global_index = neighbor_octants_ids(global_offset + ineigh);
+              const auto neigh_key = orchard_keys_device(neigh_global_index);
+              const auto XYZ_corner = orchard_key_to_vertex_coord<dim>(neigh_key, false);
               KALYPSSO_INFO_ALL("mpi rank={} global_index={} iOct={} count={} ineigh={} "
-                                "neighhor_id={} quadrant_owner={}",
+                                "neighhor_id={} quadrant_owner={} child_id={} is_ghost={} "
+                                "neigh_key={:#X} x,y={},{}",
                                 par_env.rank(),
                                 global_index,
                                 mirror_id,
                                 num_neighbors,
                                 ineigh,
-                                neighbor_octants_ids(global_offset + ineigh),
-                                mirror_owner(global_offset + ineigh));
+                                neigh_global_index,
+                                mirror_owner(global_offset + ineigh),
+                                orchard_key_t<dim>::child_id(mirror_key),
+                                neigh_global_index >= amr_mesh.local_num_quadrants(),
+                                neigh_key,
+                                XYZ_corner[IX],
+                                XYZ_corner[IY]);
             }
           })
         }
