@@ -252,6 +252,7 @@ NeighborConnectivity<dim, device_t>::count_edge_neighbors(Face::face_t face0,
         {
           // face0 => X
           // face1 => Y
+          // efge along Z
           const auto edge_id = ((face0 & 0x1) << 0) + ((face1 & 0x1) << 1);
           return ((child_id == edge_id) or (child_id == edge_id + 4)) ? neighbor_count_t{ 1 }
                                                                       : neighbor_count_t{ 0 };
@@ -261,18 +262,24 @@ NeighborConnectivity<dim, device_t>::count_edge_neighbors(Face::face_t face0,
         {
           // face0 => X
           // face1 => Z
+          // edge along Y
           const auto edge_id = ((face0 & 0x1) << 0) + ((face1 & 0x1) << 2);
           return ((child_id == edge_id) or (child_id == edge_id + 2)) ? neighbor_count_t{ 1 }
                                                                       : neighbor_count_t{ 0 };
         }
-        else if ((face0 == Face::YMIN or face1 == Face::YMAX) and
+        else if ((face0 == Face::YMIN or face0 == Face::YMAX) and
                  (face1 == Face::ZMIN or face1 == Face::ZMAX))
         {
           // face0 => Y
           // face1 => Z
+          // edge along X
           const auto edge_id = ((face0 & 0x1) << 1) + ((face1 & 0x1) << 2);
           return ((child_id == edge_id) or (child_id == edge_id + 1)) ? neighbor_count_t{ 1 }
                                                                       : neighbor_count_t{ 0 };
+        }
+        else
+        {
+          KALYPSSO_ASSERT(false && "We shouldn't be here");
         }
       }
       return neighbor_count_t{ 0 };
@@ -454,7 +461,9 @@ NeighborConnectivity<dim, device_t>::fill_face_neighbors(Face::face_t     face,
       // test if a neighbor at finer scale exists
       const auto child_ids = orchard_key_t<dim>::get_face_neighbor_child_ids(face);
 
-      for (uint8_t idx = 0; idx < 2; ++idx)
+      const auto num_idx = (dim == 2) ? 2 : 4;
+
+      for (uint8_t idx = 0; idx < num_idx; ++idx)
       {
         const auto key_neigh_finer =
           orchard_key_t<dim>::child(key_neigh_same_level, child_ids[idx]);
@@ -528,6 +537,7 @@ NeighborConnectivity<dim, device_t>::fill_edge_neighbors(Face::face_t     face0,
         {
           // face0 => X
           // face1 => Y
+          // edge along Z
           const auto edge_id = ((face0 & 0x1) << 0) + ((face1 & 0x1) << 1);
           if ((child_id == edge_id) or (child_id == edge_id + 4))
           {
@@ -540,6 +550,7 @@ NeighborConnectivity<dim, device_t>::fill_edge_neighbors(Face::face_t     face0,
         {
           // face0 => X
           // face1 => Z
+          // edge along Y
           const auto edge_id = ((face0 & 0x1) << 0) + ((face1 & 0x1) << 2);
           if ((child_id == edge_id) or (child_id == edge_id + 2))
           {
@@ -547,17 +558,22 @@ NeighborConnectivity<dim, device_t>::fill_edge_neighbors(Face::face_t     face0,
             m_neighbor_octant_ids_view(global_offset + local_offset) = iOct_neigh;
           }
         }
-        else if ((face0 == Face::YMIN or face1 == Face::YMAX) and
+        else if ((face0 == Face::YMIN or face0 == Face::YMAX) and
                  (face1 == Face::ZMIN or face1 == Face::ZMAX))
         {
           // face0 => Y
           // face1 => Z
+          // edge along X
           const auto edge_id = ((face0 & 0x1) << 1) + ((face1 & 0x1) << 2);
           if ((child_id == edge_id) or (child_id == edge_id + 1))
           {
             const auto iOct_neigh = m_amr_hashmap_device.value_at(key_neigh_hashindex);
             m_neighbor_octant_ids_view(global_offset + local_offset) = iOct_neigh;
           }
+        }
+        else
+        {
+          KALYPSSO_ASSERT(false && "We shouldn't be here");
         }
       }
     }
@@ -745,11 +761,27 @@ NeighborConnectivity<dim, device_t>::operator()(TagCountNeighbors const &,
   //                         m_par_env.rank(),
   //                         iOct,
   //                         sector,
-  //                         NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector +
-  //                         1) - NeighborLocalOffsets<dim>::decode_local_offset(local_offsets,
+  //                         NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector
+  //                         + 1) - NeighborLocalOffsets<dim>::decode_local_offset(local_offsets,
   //                         sector), m_orchard_keys_device.size());
   //     }
   //   })
+  // KOKKOS_IF_ON_HOST({
+  //   if ((m_par_env.rank() == 0 and (iOct == 25 or iOct == 3)))
+  //   {
+  //     for (uint8_t sector = 0; sector < num_sectors; ++sector)
+  //     {
+  //       KALYPSSO_INFO_ALL(
+  //         "mpi rank : {} iOct : {} sector: {} count : {} - mirror_size {}",
+  //         m_par_env.rank(),
+  //         iOct,
+  //         sector,
+  //         NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector + 1) -
+  //           NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector),
+  //         m_orchard_keys_device.size());
+  //     }
+  //   }
+  // })
   // // clang-format on
 
   // write count and local offsets
