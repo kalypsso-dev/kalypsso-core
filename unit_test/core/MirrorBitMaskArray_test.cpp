@@ -21,6 +21,7 @@
 #include <kalypsso/core/MirrorQuadrantUtilsMetadata.h>
 #include <kalypsso/core/NeighborConnectivity.h>
 #include <kalypsso/core/MirrorBitMaskArray.h>
+#include <kalypsso/core/utils_sector.h>
 
 #include <test_common/InitialAMRSetup.h>
 #include <test_common/DataWriter.h>
@@ -91,15 +92,17 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
   mirror_quadrant_utils_metadata.update(*mesh_map, amr_mesh, neighbor_connectivity, config_map);
 
   const auto global_offsets = neighbor_connectivity.global_offsets();
+  const auto local_offsets_view = neighbor_connectivity.local_offsets_view();
   const auto neighbor_counts = neighbor_connectivity.neighbor_count();
   const auto neighbor_octants_ids = neighbor_connectivity.neighbor_octants_ids();
+  const auto mirror_owner = neighbor_connectivity.quadrant_owner();
 
   const auto mirror_global_indexes = mirror_quadrant_utils_metadata.mirror_global_indexes();
   const auto mirror_quadrant_mpi_ranks = mirror_quadrant_utils_metadata.mirror_quadrant_mpi_ranks();
   const auto active_neighbors = mirror_quadrant_utils_metadata.active_neighbors();
 
   // create a MirrorBitMaskConfig
-  auto mirror_bit_mask_array = core::MirrorBitMaskArray<dim, device_t>(config_map);
+  auto mirror_bit_mask_array = core::MirrorBitMaskArray<dim, device_t>(par_env, config_map);
 
   mirror_bit_mask_array.register_mirror_bit_mask(block_sizes,
                                                  get_shift<dim>(-1),
@@ -112,6 +115,8 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
   mirror_bit_mask_array.update_all_masks(
     *mesh_map, mirror_quadrant_utils_metadata, neighbor_connectivity);
+
+  const uint8_t num_sectors = (dim == 2) ? 9 : 27;
 
   {
     // for testing DataArrayBlock
@@ -128,6 +133,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
   if constexpr (dim == 2)
   {
+    KALYPSSO_INFO("===================== 2D TEST =====================");
     if (par_env.rank() == 0)
     {
       const auto mask = mirror_bit_mask_array.get_mirror_bit_mask(0);
@@ -176,45 +182,125 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
   } // dim ==2
   else if constexpr (dim == 3)
   {
+    KALYPSSO_INFO("===================== 3D TEST =====================");
     if (par_env.rank() == 0)
     {
-      const auto     mask = mirror_bit_mask_array.get_mirror_bit_mask(0);
-      const auto     mask_config = mirror_bit_mask_array.mask_config(0);
-      const uint32_t iOct = 27;
+      const auto mask = mirror_bit_mask_array.get_mirror_bit_mask(0);
+      const auto mask_config = mirror_bit_mask_array.mask_config(0);
+      // const uint32_t iOct = 27;
       for (int mirror_id = 0; mirror_id < orchard_keys_mirror.size(); ++mirror_id)
       {
         auto i_oct_mirror = mirror_global_indexes(mirror_id);
-        KALYPSSO_INFO_ALL("mirror_id {} i_oct_mirror {}", mirror_id, i_oct_mirror);
-        if (i_oct_mirror == iOct)
+        // KALYPSSO_INFO_ALL("mirror_id {} i_oct_mirror {}", mirror_id, i_oct_mirror);
+        if (i_oct_mirror == 3 or i_oct_mirror == 27)
         {
-          for (size_t i_neighbor = 0; i_neighbor < neighbor_counts(mirror_id); ++i_neighbor)
+          const auto local_offsets = local_offsets_view(mirror_id);
+          const auto num_neighbors_total = neighbor_counts(mirror_id);
+
+          for (uint8_t sector = 0; sector < num_sectors; ++sector)
           {
-            KALYPSSO_INFO_ALL(
-              "mirror_id = {} global_id={} mirror_rank={} "
-              "neighbor_index={} neighbor_count={} i_oct_neigh={} is_active_neighbor={}",
-              mirror_id,
-              i_oct_mirror,
-              mirror_quadrant_mpi_ranks(mirror_id),
-              i_neighbor,
-              neighbor_counts(mirror_id),
-              neighbor_octants_ids(global_offsets(mirror_id) + i_neighbor),
-              active_neighbors(global_offsets(mirror_id) + i_neighbor));
+            const auto num_neighbors_per_sector =
+              core::NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector + 1) -
+              core::NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector);
+
+            for (uint8_t ineigh_sec = 0; ineigh_sec < num_neighbors_per_sector; ++ineigh_sec)
+            {
+              const auto ineigh = ineigh_sec + core::NeighborLocalOffsets<dim>::decode_local_offset(
+                                                 local_offsets, sector);
+              const auto global_offset = global_offsets(mirror_id);
+              const auto neigh_global_index = neighbor_octants_ids(global_offset + ineigh);
+              const auto neigh_key = orchard_keys_device(neigh_global_index);
+              const auto XYZ_corner = orchard_key_to_vertex_coord<dim>(neigh_key, false);
+              if (core::is_face_sector_3d(sector))
+              {
+                uint8_t f0 = core::get_face_id_3d(sector);
+                KALYPSSO_INFO_ALL("mirror_id={:3d} mirror_global_id={:5d} mirror_owner_rank={:2d} "
+                                  " sector={:2d} neighbor_index={:2d} / {:2d} i_oct_neigh={:4d} "
+                                  "active={:5} face  {:4} {:4} {:4} level={:2d} x,y,z={},{},{}",
+                                  mirror_id,
+                                  i_oct_mirror,
+                                  mirror_quadrant_mpi_ranks(mirror_id),
+                                  sector,
+                                  ineigh,
+                                  neighbor_counts(mirror_id),
+                                  neighbor_octants_ids(global_offsets(mirror_id) + ineigh),
+                                  active_neighbors(global_offsets(mirror_id) + ineigh),
+                                  core::face_to_string(f0),
+                                  "",
+                                  "",
+                                  orchard_key_t<dim>::level(neigh_key),
+                                  XYZ_corner[IX],
+                                  XYZ_corner[IY],
+                                  XYZ_corner[IZ]);
+              }
+              else if (core::is_edge_sector_3d(sector))
+              {
+                uint8_t f0, f1;
+                core::get_edge_ids_3d(sector, f0, f1);
+                KALYPSSO_INFO_ALL("mirror_id={:3d} mirror_global_id={:5d} mirror_owner_rank={:2d} "
+                                  " sector={:2d} neighbor_index={:2d} / {:2d} i_oct_neigh={:4d} "
+                                  "active={:5} edge  {:4} {:4} {:4} level={:2d} x,y,z={},{},{}",
+                                  mirror_id,
+                                  i_oct_mirror,
+                                  mirror_quadrant_mpi_ranks(mirror_id),
+                                  sector,
+                                  ineigh,
+                                  neighbor_counts(mirror_id),
+                                  neighbor_octants_ids(global_offsets(mirror_id) + ineigh),
+                                  active_neighbors(global_offsets(mirror_id) + ineigh),
+                                  core::face_to_string(f0),
+                                  core::face_to_string(f1),
+                                  "",
+                                  orchard_key_t<dim>::level(neigh_key),
+                                  XYZ_corner[IX],
+                                  XYZ_corner[IY],
+                                  XYZ_corner[IZ]);
+              }
+              else
+              {
+                uint8_t f0, f1, f2;
+                core::get_corner_ids_3d(sector, f0, f1, f2);
+                KALYPSSO_INFO_ALL("mirror_id={:3d} mirror_global_id={:5d} mirror_owner_rank={:2d} "
+                                  " sector={:2d} neighbor_index={:2d} / {:2d} i_oct_neigh={:4d} "
+                                  "active={:5} edge  {:4} {:4} {:4} level={:2d} x,y,z={},{},{}",
+                                  mirror_id,
+                                  i_oct_mirror,
+                                  mirror_quadrant_mpi_ranks(mirror_id),
+                                  sector,
+                                  ineigh,
+                                  neighbor_counts(mirror_id),
+                                  neighbor_octants_ids(global_offsets(mirror_id) + ineigh),
+                                  active_neighbors(global_offsets(mirror_id) + ineigh),
+                                  core::face_to_string(f0),
+                                  core::face_to_string(f1),
+                                  core::face_to_string(f2),
+                                  orchard_key_t<dim>::level(neigh_key),
+                                  XYZ_corner[IX],
+                                  XYZ_corner[IY],
+                                  XYZ_corner[IZ]);
+              }
+            }
           }
+
           // print mask
           const auto mirror_offset = mask_config.num_bytes_per_mirror() * mirror_id;
 
-          const auto k = 0;
-          for (int j = block_sizes[IY] - 1; j >= 0; --j)
+          for (int k = block_sizes[IZ] - 1; k >= 0; --k)
           {
-            printf("Mirror mask j = %d ", j);
-            for (int i = block_sizes[IX] - 1; i >= 0; --i)
+            printf("Mirror mask k = %d\n", k);
+            for (int j = block_sizes[IY] - 1; j >= 0; --j)
             {
-              const auto ielem = i + block_sizes[IX] * j + block_sizes[IX] * block_sizes[IY] * k;
-              const auto byte = ielem / 8;
-              const auto bit = ielem - 8 * byte;
-              const auto tmp = mask(mirror_offset + byte);
-              const auto value = (tmp >> bit) & 0x1;
-              printf(" | i=%d mask=%d |", i, value);
+              printf("Mirror mask j = %d | ", j);
+              for (int i = 0; i < block_sizes[IX]; ++i)
+              {
+                const auto ielem = i + block_sizes[IX] * j + block_sizes[IX] * block_sizes[IY] * k;
+                const auto byte = ielem / 8;
+                const auto bit = ielem - 8 * byte;
+                const auto tmp = mask(mirror_offset + byte);
+                const auto value = (tmp >> bit) & 0x1;
+                printf("%d ", value);
+              }
+              printf("|\n");
             }
             printf("\n");
           }
