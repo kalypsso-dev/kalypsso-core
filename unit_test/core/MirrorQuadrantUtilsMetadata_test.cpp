@@ -124,18 +124,36 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
         KALYPSSO_INFO_ALL("mirror_id {} i_oct_mirror {}", mirror_id, i_oct_mirror);
         if (i_oct_mirror == iOct)
         {
-          for (size_t i_neighbor = 0; i_neighbor < neighbor_counts(mirror_id); ++i_neighbor)
+          const auto local_offsets = local_offsets_view(mirror_id);
+          const auto num_neighbors_total = neighbor_counts(mirror_id);
+          for (uint8_t sector = 0; sector < num_sectors; ++sector)
           {
-            KALYPSSO_INFO_ALL(
-              "mirror_id = {} global_id={} mirror_rank={} "
-              "neighbor_index={} neighbor_count={} i_oct_neigh={} is_active_neighbor={}",
-              mirror_id,
-              i_oct_mirror,
-              mirror_quadrant_mpi_ranks(mirror_id),
-              i_neighbor,
-              neighbor_counts(mirror_id),
-              neighbor_octants_ids(global_offsets(mirror_id) + i_neighbor),
-              active_neighbors(global_offsets(mirror_id) + i_neighbor));
+            const auto num_neighbors_per_sector =
+              core::NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector + 1) -
+              core::NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector);
+
+            for (uint8_t ineigh_sec = 0; ineigh_sec < num_neighbors_per_sector; ++ineigh_sec)
+            {
+              const auto ineigh = ineigh_sec + core::NeighborLocalOffsets<dim>::decode_local_offset(
+                                                 local_offsets, sector);
+              const auto global_offset = global_offsets(mirror_id);
+              const auto neigh_global_index = neighbor_octants_ids(global_offset + ineigh);
+              const auto neigh_key = orchard_keys_device(neigh_global_index);
+              const auto XYZ_corner = orchard_key_to_vertex_coord<dim>(neigh_key, false);
+              KALYPSSO_INFO_ALL("mirror_id={:4d} mirror_global_id={:4d} mirror_owner_rank={:2d} "
+                                "neighbor_index={:3d} / {:3d} i_oct_neigh={:3d} "
+                                "is_active_neighbor={:5} level={:2d} x,y,z={},{}",
+                                mirror_id,
+                                i_oct_mirror,
+                                mirror_quadrant_mpi_ranks(mirror_id),
+                                ineigh,
+                                neighbor_counts(mirror_id),
+                                neighbor_octants_ids(global_offsets(mirror_id) + ineigh),
+                                active_neighbors(global_offsets(mirror_id) + ineigh),
+                                orchard_key_t<dim>::level(neigh_key),
+                                XYZ_corner[IX],
+                                XYZ_corner[IY]);
+            }
           }
         }
       }
@@ -205,17 +223,24 @@ TEST(kalypsso_shared, mirror_quadrant_utils_metadata)
   kalypsso_spdlog_config(*global_argc, *global_argv, par_env.rank(), par_env.size());
 #endif
 
+  if (par_env.nRanks() != 5)
   {
-    // run a 2d test
-    ConfigMap config_map = broadcast_parameters("./mirror_test_2d.ini");
-    kalypsso::run_test<2, kalypsso::HostDevice>(par_env, config_map);
+    KALYPSSO_ERROR("This test is designed to run with 5 MPI ranks.");
   }
-
-  // TODO make 3d mesh smaller (currently much too large for unit testing)
+  else
   {
-    // run a 3d test
-    ConfigMap config_map = broadcast_parameters("./mirror_test_3d.ini");
-    kalypsso::run_test<3, kalypsso::HostDevice>(par_env, config_map);
+    {
+      // run a 2d test
+      ConfigMap config_map = broadcast_parameters("./mirror_test_2d.ini");
+      kalypsso::run_test<2, kalypsso::HostDevice>(par_env, config_map);
+    }
+
+    // TODO make 3d mesh smaller (currently much too large for unit testing)
+    {
+      // run a 3d test
+      ConfigMap config_map = broadcast_parameters("./mirror_test_3d.ini");
+      kalypsso::run_test<3, kalypsso::HostDevice>(par_env, config_map);
+    }
   }
 
 } // TEST
