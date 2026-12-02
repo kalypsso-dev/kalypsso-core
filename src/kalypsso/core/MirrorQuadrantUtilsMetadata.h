@@ -169,12 +169,14 @@ private:
   DataArray<int32_t, device_t> m_mirror_quadrant_mpi_ranks;
 
   //! After AMR cycle, mesh changed, i.e. ghosts changed, so here we update
-  //! the array of MPI ranks associated
+  //! the array of MPI ranks associated, i.e. the MPI rank of the remote MPI task a given mirror has
+  //! data to send data to
   void
   update_ghost_mpi_ranks(AMRmesh<dim> const & amr_mesh);
 
   //! After AMR cycle, mesh changed, i.e. mirrors changed, so here we update
-  //! the array of MPI ranks associated
+  //! the array of MPI ranks associated, i.e. the MPI rank of the remote MPI task a given ghost is
+  //! to receive data from
   void
   update_mirror_mpi_ranks(AMRmesh<dim> const & amr_mesh);
 
