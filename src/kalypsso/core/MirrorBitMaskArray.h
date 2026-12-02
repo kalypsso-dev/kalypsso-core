@@ -194,6 +194,9 @@ public:
     Kokkos::View<storage_t *, device_t, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 
 private:
+  //! parallel environment
+  ParallelEnvDevice m_par_env;
+
   //! config map (input parameter)
   ConfigMap const & m_config_map;
 
@@ -228,8 +231,9 @@ private:
 
 public:
   //! constructor
-  MirrorBitMaskArray(ConfigMap const & config_map)
-    : m_config_map(config_map)
+  MirrorBitMaskArray(ParallelEnv const & par_env, ConfigMap const & config_map)
+    : m_par_env(par_env)
+    , m_config_map(config_map)
     , m_storage("MirrorBitMaskArray_storage", 0)
     , m_num_mirror_bit_mask(0)
     , m_mirror_bit_mask_configs("MirrorBitMaskConfigs", 8)

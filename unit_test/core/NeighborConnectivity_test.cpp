@@ -98,15 +98,17 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
     core::NeighborConnectivity<dim, device_t>::refresh(neighbor_connectivity, orchard_keys_mirror);
 
-    auto neighbor_counts = neighbor_connectivity.neighbor_count();
+    const auto global_offsets = neighbor_connectivity.global_offsets();
+    const auto local_offsets_view = neighbor_connectivity.local_offsets_view();
+    const auto neighbor_counts = neighbor_connectivity.neighbor_count();
+    const auto neighbor_octants_ids = neighbor_connectivity.neighbor_octants_ids();
+    const auto mirror_owner = neighbor_connectivity.quadrant_owner();
 
-
-    auto global_offsets = neighbor_connectivity.global_offsets();
-    auto neighbor_octants_ids = neighbor_connectivity.neighbor_octants_ids();
-    auto mirror_owner = neighbor_connectivity.quadrant_owner();
+    const uint8_t num_sectors = (dim == 2) ? 9 : 27;
 
     if constexpr (dim == 2)
     {
+      KALYPSSO_INFO("===================== 2D TEST =====================");
       if (par_env.rank() == 0)
       {
         for (size_t mirror_id = 0; mirror_id < orchard_keys_mirror.size(); ++mirror_id)
@@ -133,10 +135,8 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
           KOKKOS_IF_ON_HOST(if ((par_env.rank() == 0 and (mirror_id >= 63 and mirror_id < 67)) or
                                 (par_env.rank() == 1 and mirror_id == 440)) {
-            const uint8_t num_sectors = (dim == 2) ? 9 : 27;
-            const auto    local_offsets_view = neighbor_connectivity.local_offsets_view();
-            const auto    local_offsets = local_offsets_view(mirror_id);
-            const auto    num_neighbors_total = neighbor_counts(mirror_id);
+            const auto local_offsets = local_offsets_view(mirror_id);
+            const auto num_neighbors_total = neighbor_counts(mirror_id);
             for (uint8_t sector = 0; sector < num_sectors; ++sector)
             {
               const auto num_neighbors_per_sector =
@@ -179,6 +179,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
     } // dim ==2
     else if constexpr (dim == 3)
     {
+      KALYPSSO_INFO("===================== 3D TEST =====================");
       if (par_env.rank() == 0)
       {
         for (int mirror_id = 0; mirror_id < orchard_keys_mirror.size(); ++mirror_id)
@@ -203,10 +204,8 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
                             amr_mesh.local_num_ghosts());
 
           KOKKOS_IF_ON_HOST(if ((par_env.rank() == 0 and (mirror_id == 25 or mirror_id == 3))) {
-            const uint8_t num_sectors = (dim == 2) ? 9 : 27;
-            const auto    local_offsets_view = neighbor_connectivity.local_offsets_view();
-            const auto    local_offsets = local_offsets_view(mirror_id);
-            const auto    num_neighbors_total = neighbor_counts(mirror_id);
+            const auto local_offsets = local_offsets_view(mirror_id);
+            const auto num_neighbors_total = neighbor_counts(mirror_id);
             for (uint8_t sector = 0; sector < num_sectors; ++sector)
             {
               const auto num_neighbors_per_sector =
