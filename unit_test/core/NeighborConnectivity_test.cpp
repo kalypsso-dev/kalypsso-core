@@ -104,7 +104,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
     const auto neighbor_octants_ids = neighbor_connectivity.neighbor_octants_ids();
     const auto mirror_owner = neighbor_connectivity.quadrant_owner();
 
-    const uint8_t num_sectors = (dim == 2) ? 9 : 27;
+    constexpr uint8_t num_sectors = (dim == 2) ? 9 : 27;
 
     if constexpr (dim == 2)
     {
