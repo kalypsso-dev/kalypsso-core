@@ -45,6 +45,7 @@
  */
 #ifndef KALYPSSO_CORE_UTILSSECTOR_H_
 #define KALYPSSO_CORE_UTILSSECTOR_H_
+#include <Kokkos_Macros.hpp>
 #include <kalypsso/core/kalypsso_core_config.h>
 #include <kalypsso/core/kokkos_shared.h>
 #include <kalypsso/core/mesh_utils.h>
@@ -346,6 +347,33 @@ get_corner_ids_3d(uint32_t s, uint8_t & f0, uint8_t & f1, uint8_t & f2)
   f1 = 0x2u | ((MASK_C3 >> s) & 1u); // 010 ou 011
   f2 = 0x4u | ((MASK_C0 >> s) & 1u); // 100 ou 101
 }
+
+// ====================================================================================
+// ====================================================================================
+//! convert sector into direction (vector with component that are either -1, 0 or 1)
+//! \param[in] s sector
+template <size_t dim>
+KOKKOS_INLINE_FUNCTION auto
+get_direction_from_sector(uint32_t s) -> Kokkos::Array<int8_t, dim>
+{
+  if constexpr (dim == 2)
+  {
+    // sector = dixX + 3 * dirY
+    const int8_t dirY = s / 3;
+    const int8_t dirX = s - 3 * dirY;
+    return { dirX - 1, dirY - 1 };
+  }
+  else if constexpr (dim == 3)
+  {
+    // sector = dixX + 3 * dirY + 9 * dirZ
+    const int8_t dirZ = s / 9;
+    const int8_t tmp = s - 9 * dirZ;
+    const int8_t dirY = tmp / 3;
+    const int8_t dirX = tmp - 3 * dirY;
+    return { dirX - 1, dirY - 1, dirZ - 1 };
+  }
+
+} // get_direction_from_sector
 
 // ====================================================================================
 // ====================================================================================

@@ -7,6 +7,9 @@
  */
 #include <kalypsso/core/MirrorBitMaskArray.h>
 
+#include <kalypsso/core/orchard_key.h>
+#include <kalypsso/core/brick_utils.h>
+
 namespace kalypsso
 {
 
@@ -15,11 +18,28 @@ namespace core
 
 // ====================================================================
 // ====================================================================
+/**
+ * Make a box associated to a neighbor key (in p4est vertex space coordinates).
+ *
+ * \param[in] key current (quadrant) key
+ * \param[in] neigh_key neighbor (quadrant) key
+ * \param[in] config mirror bit mask config
+ * \param[in] dir direction assoiated with the neighbor
+ * \param[in] brick_sizes brick sizes
+ * \param[in] is_brick_periodic array of boolean indicating if periodic border conditions are
+ * applied
+ *
+ * \note direction may be used when periodic border conditions are used to check if the neighbor is
+ * actually on the other side of the domain
+ */
 template <size_t dim>
 KOKKOS_FUNCTION auto
-make_neighbor_quadrant_ghost_box(key_t const &                    key,
-                                 key_t const &                    neigh_key,
-                                 MirrorBitMaskConfig<dim> const & config) -> Box<dim>
+make_neighbor_quadrant_ghost_box(key_t const &                      key,
+                                 key_t const &                      neigh_key,
+                                 MirrorBitMaskConfig<dim> const &   config,
+                                 Kokkos::Array<int8_t, dim> const & dir,
+                                 brick_size_t<dim> const &          brick_sizes,
+                                 Kokkos::Array<bool, dim> const &   is_brick_periodic) -> Box<dim>
 {
   auto neighbor_box = Box<dim>(convert_coord<dim, int32_t, real_t>(config.shift),
                                convert_coord<dim, int32_t, real_t>(config.ghost_sizes));
@@ -28,20 +48,46 @@ make_neighbor_quadrant_ghost_box(key_t const &                    key,
   const auto dx_neigh = compute_cell_length<dim>(neigh_key, config.block_sizes[IX]);
   neighbor_box.homothety(dx_neigh);
 
-  const auto level = orchard_key_t<dim>::level(key);
-  const auto level_neigh = orchard_key_t<dim>::level(neigh_key);
-
-  if (level_neigh > level)
-  {
-    neighbor_box.homothety(0.5);
-  }
-  else if (level_neigh < level)
-  {
-    neighbor_box.homothety(2.0);
-  }
-
   const auto lower_left_coord_neigh = orchard_key_to_vertex_coord<dim>(neigh_key, false);
   neighbor_box.translate(lower_left_coord_neigh);
+
+  // check if we need to move box due to periodic border condition
+  // WARNING this valid as we use vertex space coordinates
+  if (is_brick_periodic[IX] and
+      orchard_key_t<dim>::is_at_domain_border(key, Face::XMIN, brick_sizes) and dir[IX] < 0)
+  {
+    neighbor_box.template translate_along<IX>(-brick_sizes[IX]);
+  }
+  if (is_brick_periodic[IX] and
+      orchard_key_t<dim>::is_at_domain_border(key, Face::XMAX, brick_sizes) and dir[IX] > 0)
+  {
+    neighbor_box.template translate_along<IX>(+brick_sizes[IX]);
+  }
+
+  if (is_brick_periodic[IY] and
+      orchard_key_t<dim>::is_at_domain_border(key, Face::YMIN, brick_sizes) and dir[IY] < 0)
+  {
+    neighbor_box.template translate_along<IY>(-brick_sizes[IY]);
+  }
+  if (is_brick_periodic[IY] and
+      orchard_key_t<dim>::is_at_domain_border(key, Face::YMAX, brick_sizes) and dir[IY] > 0)
+  {
+    neighbor_box.template translate_along<IY>(+brick_sizes[IY]);
+  }
+
+  if constexpr (dim == 3)
+  {
+    if (is_brick_periodic[IZ] and
+        orchard_key_t<dim>::is_at_domain_border(key, Face::ZMIN, brick_sizes) and dir[IZ] < 0)
+    {
+      neighbor_box.template translate_along<IZ>(-brick_sizes[IZ]);
+    }
+    if (is_brick_periodic[IZ] and
+        orchard_key_t<dim>::is_at_domain_border(key, Face::ZMAX, brick_sizes) and dir[IZ] > 0)
+    {
+      neighbor_box.template translate_along<IZ>(+brick_sizes[IZ]);
+    }
+  }
 
   return neighbor_box;
 
@@ -70,6 +116,7 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
   const auto neighbor_count = mirror_connectivity.neighbor_count();
   const auto neighbor_octants_ids = mirror_connectivity.neighbor_octants_ids();
   const auto global_offsets = mirror_connectivity.global_offsets();
+  const auto local_offsets_view = mirror_connectivity.local_offsets_view();
 
   // const auto amr_mesh_info = mesh_map.get_amr_mesh_info();
   // const auto local_num_quadrants = amr_mesh_info.local_num_quadrants();
@@ -77,10 +124,15 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
 
   const auto active_neighbors = mirror_quad_metadata.active_neighbors();
 
+  const auto brick_sizes = get_brick_sizes<dim>(m_config_map);
+  const auto is_brick_periodic = get_brick_periodicity<dim>(m_config_map);
+
   if (config.type == +MirrorBitMaskArrayType::CELL_CENTER)
   {
     auto   num_bytes_per_mirror = config.num_bytes_per_mirror();
     size_t num_iterations = static_cast<size_t>(num_mirrors) * num_bytes_per_mirror;
+
+    constexpr uint8_t num_sectors = (dim == 2) ? 9 : 27;
 
     Kokkos::parallel_for(
       "MirrorBitMaskArray<dim, device_t>::update_mask",
@@ -118,26 +170,41 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
 
             const auto cell_box = Box<dim>(xyz_lower_left, make_kokkos_array<dim, real_t>(dx_cell));
 
-            // for all mirror neighbors
-            for (size_t i_neighbor = 0; i_neighbor < neighbor_count(i_mirror); ++i_neighbor)
-            {
-              // octant id of neighbor
-              const auto i_oct_neigh = neighbor_octants_ids(global_offset + i_neighbor);
+            const auto local_offsets = local_offsets_view(i_mirror);
 
-              // check if neighbor is "active" (must be ghost which MPI owned match MPI rank
-              // associated to current mirror)
-              if (active_neighbors(global_offset + i_neighbor))
+            // for all mirror neighbors
+            for (uint8_t sector = 0; sector < num_sectors; ++sector)
+            {
+              const auto sector_offset =
+                core::NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector);
+              const auto num_neighbors_per_sector =
+                core::NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector + 1) -
+                sector_offset;
+
+              const auto dir = get_direction_from_sector<dim>(sector);
+
+              for (uint8_t ineigh_sec = 0; ineigh_sec < num_neighbors_per_sector; ++ineigh_sec)
               {
-                const auto neigh_key = keys(i_oct_neigh);
-                const auto neighbor_box =
-                  make_neighbor_quadrant_ghost_box(mirror_key, neigh_key, config);
-                if (cell_box.intersect(neighbor_box))
+                const auto i_neighbor = static_cast<size_t>(ineigh_sec + sector_offset);
+
+                // octant id of neighbor
+                const auto i_oct_neigh = neighbor_octants_ids(global_offset + i_neighbor);
+
+                // check if neighbor is "active" (must be ghost which MPI owned match MPI rank
+                // associated to current mirror)
+                if (active_neighbors(global_offset + i_neighbor))
                 {
-                  const auto i_bit = i_elem - i_elem_offset;
-                  res |= (uint8_t{ 1 } << i_bit);
+                  const auto neigh_key = keys(i_oct_neigh);
+                  const auto neighbor_box = make_neighbor_quadrant_ghost_box(
+                    mirror_key, neigh_key, config, dir, brick_sizes, is_brick_periodic);
+                  if (cell_box.intersect(neighbor_box))
+                  {
+                    const auto i_bit = i_elem - i_elem_offset;
+                    res |= (uint8_t{ 1 } << i_bit);
+                  }
                 }
-              }
-            } // end for i_neighbor
+              } // for i_neigh_sec
+            } // end for sector
           } // end if i_elem
         } // end for i_elem
 
@@ -180,10 +247,10 @@ MirrorBitMaskArray<dim, device_t>::reset(size_t num_mirrors)
 
   m_storage.resize(total_size);
 
-  for (size_t i_mask = 0; i_mask < m_num_mirror_bit_mask; ++i_mask)
-  {
-    // m_mirror_bit_mask_configs_host(i_mask).print();
-  }
+  // for (size_t i_mask = 0; i_mask < m_num_mirror_bit_mask; ++i_mask)
+  // {
+  //   m_mirror_bit_mask_configs_host(i_mask).print();
+  // }
 
 } // MirrorBitMaskArray<dim, device_t>::reset
 
