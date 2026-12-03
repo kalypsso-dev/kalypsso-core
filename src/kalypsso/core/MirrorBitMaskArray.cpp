@@ -127,15 +127,15 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
   const auto brick_sizes = get_brick_sizes<dim>(m_config_map);
   const auto is_brick_periodic = get_brick_periodicity<dim>(m_config_map);
 
+  constexpr uint8_t num_sectors = (dim == 2) ? 9 : 27;
+
+  auto   num_bytes_per_mirror = config.num_bytes_per_mirror();
+  size_t num_iterations = static_cast<size_t>(num_mirrors) * num_bytes_per_mirror;
+
   if (config.type == +MirrorBitMaskArrayType::CELL_CENTER)
   {
-    auto   num_bytes_per_mirror = config.num_bytes_per_mirror();
-    size_t num_iterations = static_cast<size_t>(num_mirrors) * num_bytes_per_mirror;
-
-    constexpr uint8_t num_sectors = (dim == 2) ? 9 : 27;
-
     Kokkos::parallel_for(
-      "MirrorBitMaskArray<dim, device_t>::update_mask",
+      "MirrorBitMaskArray<dim, device_t>::update_mask - type CELL_CENTER",
       Kokkos::RangePolicy<exec_space>(0, num_iterations),
       KOKKOS_LAMBDA(const size_t index) {
         uint8_t res = 0;
@@ -198,6 +198,95 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
                   const auto neighbor_box = make_neighbor_quadrant_ghost_box(
                     mirror_key, neigh_key, config, dir, brick_sizes, is_brick_periodic);
                   if (cell_box.intersect(neighbor_box))
+                  {
+                    const auto i_bit = i_elem - i_elem_offset;
+                    res |= (uint8_t{ 1 } << i_bit);
+                  }
+                }
+              } // for i_neigh_sec
+            } // end for sector
+          } // end if i_elem
+        } // end for i_elem
+
+        mask_array(index) = res;
+      });
+  }
+  else
+  {
+    //  config.type == +MirrorBitMaskArrayType::FLUX_X or FLUX_Y or FLUX_Z
+
+    const auto flux_dir = [&config]() {
+      if (config.type == +MirrorBitMaskArrayType::FLUX_X)
+        return IX;
+      else if (config.type == +MirrorBitMaskArrayType::FLUX_Y)
+        return IY;
+      else if (config.type == +MirrorBitMaskArrayType::FLUX_Z)
+        return IZ;
+      return IX;
+    }();
+
+    Kokkos::parallel_for(
+      "MirrorBitMaskArray<dim, device_t>::update_mask - type FLUX",
+      Kokkos::RangePolicy<exec_space>(0, num_iterations),
+      KOKKOS_LAMBDA(const size_t index) {
+        uint8_t res = 0;
+
+        // index = i_byte + num_bytes_per_mirror * i_mirror
+        const auto i_mirror = index / num_bytes_per_mirror;
+        const auto i_byte = index - i_mirror * num_bytes_per_mirror;
+
+        const auto i_elem_offset = i_byte * 8;
+
+        const auto mirror_key = mirror_keys(i_mirror);
+        const auto global_offset = global_offsets(i_mirror);
+
+        // process 8 by 8 elements
+        for (size_t i_elem = i_elem_offset; i_elem < i_elem_offset + 8; ++i_elem)
+        {
+          if (i_elem < config.num_elements_per_mirror())
+          {
+
+            // algorithm:
+            // construct box corresponding to current cell element
+            // for all active neighbor quadrant
+            //   - construct box corresponding to stencil ghost shape
+            //   - if current cell box intersects neighbor box, set bit mask to 1
+            // WARNING: here, for simplicity we use vertex space coordinates (not real space)
+
+            const auto ijk =
+              cellindex_to_coord<dim>(static_cast<int32_t>(i_elem), config.block_sizes);
+            const auto xyz_lower_left =
+              orchard_key_to_corner_coord<dim>(mirror_key, ijk, config.block_sizes[IX], 0);
+            const auto dx_cell = compute_cell_length<dim>(mirror_key, config.block_sizes[IX]);
+
+            const auto cell_box = Box<dim>(xyz_lower_left, make_kokkos_array<dim, real_t>(dx_cell));
+
+            const auto local_offsets = local_offsets_view(i_mirror);
+
+            // only check face neighbors
+            const auto face_sectors = get_sectors_from_face_direction<dim>(flux_dir);
+
+            // i_sector can also be thought as left face / right face id
+            for (uint8_t i_sector = 0; i_sector < 2; ++i_sector)
+            {
+              const auto sector = face_sectors[i_sector];
+
+              const auto sector_offset =
+                core::NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector);
+              const auto num_neighbors_per_sector =
+                core::NeighborLocalOffsets<dim>::decode_local_offset(local_offsets, sector + 1) -
+                sector_offset;
+
+              for (uint8_t ineigh_sec = 0; ineigh_sec < num_neighbors_per_sector; ++ineigh_sec)
+              {
+                const auto i_neighbor = static_cast<size_t>(ineigh_sec + sector_offset);
+
+                // check if neighbor is "active" (must be ghost which MPI owned match MPI rank
+                // associated to current mirror)
+                if (active_neighbors(global_offset + i_neighbor))
+                {
+                  if ((i_sector == 0 and ijk[flux_dir] == 0) or
+                      (i_sector == 1 and ijk[flux_dir] == (config.block_sizes[flux_dir] - 1)))
                   {
                     const auto i_bit = i_elem - i_elem_offset;
                     res |= (uint8_t{ 1 } << i_bit);

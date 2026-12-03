@@ -377,6 +377,43 @@ get_direction_from_sector(uint32_t s) -> Kokkos::Array<int8_t, dim>
 
 // ====================================================================================
 // ====================================================================================
+/**
+ * Return a pair of sector ids corresponding to opposite face (either along X, Y or Z axis).
+ */
+template <size_t dim>
+KOKKOS_INLINE_FUNCTION auto
+get_sectors_from_face_direction(int face_dir) -> Kokkos::Array<uint8_t, 2>
+{
+  if constexpr (dim == 2)
+  {
+    if (face_dir == IX)
+    {
+      return { 3, 5 };
+    }
+    else if (face_dir == IY)
+    {
+      return { 1, 7 };
+    }
+  }
+  else if constexpr (dim == 3)
+  {
+    if (face_dir == IX)
+    {
+      return { 12, 14 };
+    }
+    else if (face_dir == IY)
+    {
+      return { 10, 16 };
+    }
+    else if (face_dir == IZ)
+    {
+      return { 4, 22 };
+    }
+  }
+} // get_sectors_from_face_direction
+
+// ====================================================================================
+// ====================================================================================
 inline std::string
 face_to_string(uint8_t face)
 {
