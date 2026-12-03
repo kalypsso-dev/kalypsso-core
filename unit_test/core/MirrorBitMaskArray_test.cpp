@@ -113,10 +113,28 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
                                                  block_sizes + 2 * 2,
                                                  core::MirrorBitMaskArrayType::CELL_CENTER);
 
+  auto flux_block_sizes_x = block_sizes;
+  flux_block_sizes_x[IX] += 1;
+  mirror_bit_mask_array.register_mirror_bit_mask(flux_block_sizes_x,
+                                                 core::MirrorBitMaskArrayType::FLUX_X);
+
+  auto flux_block_sizes_y = block_sizes;
+  flux_block_sizes_y[IY] += 1;
+  mirror_bit_mask_array.register_mirror_bit_mask(flux_block_sizes_y,
+                                                 core::MirrorBitMaskArrayType::FLUX_Y);
+
+  if constexpr (dim == 3)
+  {
+    auto flux_block_sizes_z = block_sizes;
+    flux_block_sizes_z[IZ] += 1;
+    mirror_bit_mask_array.register_mirror_bit_mask(flux_block_sizes_z,
+                                                   core::MirrorBitMaskArrayType::FLUX_Z);
+  }
+
   mirror_bit_mask_array.update_all_masks(
     *mesh_map, mirror_quadrant_utils_metadata, neighbor_connectivity);
 
-  const auto mask_id = 1;
+  auto mask_id = 2;
 
   const uint8_t num_sectors = (dim == 2) ? 9 : 27;
 
@@ -213,12 +231,12 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
           // print mask
           const auto mirror_offset = mask_config.num_bytes_per_mirror() * mirror_id;
 
-          for (int j = block_sizes[IY] - 1; j >= 0; --j)
+          for (int j = mask_config.block_sizes[IY] - 1; j >= 0; --j)
           {
             printf("Mirror mask j = %d | ", j);
-            for (int i = 0; i < block_sizes[IX]; ++i)
+            for (int i = 0; i < mask_config.block_sizes[IX]; ++i)
             {
-              const auto ielem = i + block_sizes[IX] * j;
+              const auto ielem = i + mask_config.block_sizes[IX] * j;
               const auto byte = ielem / 8;
               const auto bit = ielem - 8 * byte;
               const auto tmp = mask(mirror_offset + byte);
@@ -339,15 +357,16 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
           // print mask
           const auto mirror_offset = mask_config.num_bytes_per_mirror() * mirror_id;
 
-          for (int k = block_sizes[IZ] - 1; k >= 0; --k)
+          for (int k = mask_config.block_sizes[IZ] - 1; k >= 0; --k)
           {
             printf("Mirror mask k = %d\n", k);
-            for (int j = block_sizes[IY] - 1; j >= 0; --j)
+            for (int j = mask_config.block_sizes[IY] - 1; j >= 0; --j)
             {
               printf("Mirror mask j = %d | ", j);
-              for (int i = 0; i < block_sizes[IX]; ++i)
+              for (int i = 0; i < mask_config.block_sizes[IX]; ++i)
               {
-                const auto ielem = i + block_sizes[IX] * j + block_sizes[IX] * block_sizes[IY] * k;
+                const auto ielem = i + mask_config.block_sizes[IX] * j +
+                                   mask_config.block_sizes[IX] * mask_config.block_sizes[IY] * k;
                 const auto byte = ielem / 8;
                 const auto bit = ielem - 8 * byte;
                 const auto tmp = mask(mirror_offset + byte);
