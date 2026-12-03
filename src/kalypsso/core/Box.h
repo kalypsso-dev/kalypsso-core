@@ -161,7 +161,17 @@ public:
       m_shape[IZ] *= scale_factor;
   }
 
-  //! translate box shape without modifying shape
+  //! translate box along an axis without modifying shape
+  //!
+  //! \param[in] shift
+  template <int dir>
+  KOKKOS_INLINE_FUNCTION void
+  translate_along(real_t shift)
+  {
+    m_origin[dir] += shift;
+  }
+
+  //! translate box without modifying shape
   //!
   //! \param[in] shift
   KOKKOS_INLINE_FUNCTION
