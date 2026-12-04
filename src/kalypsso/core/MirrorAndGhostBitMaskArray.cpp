@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 /**
- * \file MirrorBitMaskArray.cpp
+ * \file MirrorAndGhostBitMaskArray.cpp
  */
-#include <kalypsso/core/MirrorBitMaskArray.h>
+#include <kalypsso/core/MirrorAndGhostBitMaskArray.h>
 
 #include <kalypsso/core/orchard_key.h>
 #include <kalypsso/core/brick_utils.h>
@@ -34,12 +34,12 @@ namespace core
  */
 template <size_t dim>
 KOKKOS_FUNCTION auto
-make_neighbor_quadrant_ghost_box(key_t const &                      key,
-                                 key_t const &                      neigh_key,
-                                 MirrorBitMaskConfig<dim> const &   config,
-                                 Kokkos::Array<int8_t, dim> const & dir,
-                                 brick_size_t<dim> const &          brick_sizes,
-                                 Kokkos::Array<bool, dim> const &   is_brick_periodic) -> Box<dim>
+make_neighbor_quadrant_ghost_box(key_t const &                            key,
+                                 key_t const &                            neigh_key,
+                                 MirrorAndGhostBitMaskConfig<dim> const & config,
+                                 Kokkos::Array<int8_t, dim> const &       dir,
+                                 brick_size_t<dim> const &                brick_sizes,
+                                 Kokkos::Array<bool, dim> const & is_brick_periodic) -> Box<dim>
 {
   auto neighbor_box = Box<dim>(convert_coord<dim, int32_t, real_t>(config.shift),
                                convert_coord<dim, int32_t, real_t>(config.cell_ghost_sizes));
@@ -97,7 +97,7 @@ make_neighbor_quadrant_ghost_box(key_t const &                      key,
 // ====================================================================
 template <size_t dim, typename device_t>
 void
-MirrorBitMaskArray<dim, device_t>::update_mask(
+MirrorAndGhostBitMaskArray<dim, device_t>::update_mask(
   Lock,
   MeshMap<dim, device_t> &                           mesh_map,
   MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
@@ -129,20 +129,20 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
 
   constexpr uint8_t num_sectors = (dim == 2) ? 9 : 27;
 
-  auto   num_bytes_per_mirror = config.num_bytes_per_mirror();
-  size_t num_iterations = static_cast<size_t>(num_mirrors) * num_bytes_per_mirror;
+  auto   num_bytes_per_quadrant = config.num_bytes_per_quadrant();
+  size_t num_iterations = static_cast<size_t>(num_mirrors) * num_bytes_per_quadrant;
 
-  if (config.type == +MirrorBitMaskArrayType::CELL_CENTER)
+  if (config.type == +MirrorAndGhostBitMaskArrayType::CELL_CENTER)
   {
     Kokkos::parallel_for(
-      "MirrorBitMaskArray<dim, device_t>::update_mask - type CELL_CENTER",
+      "MirrorAndGhostBitMaskArray<dim, device_t>::update_mask - type CELL_CENTER",
       Kokkos::RangePolicy<exec_space>(0, num_iterations),
       KOKKOS_LAMBDA(const size_t index) {
         uint8_t res = 0;
 
-        // index = i_byte + num_bytes_per_mirror * i_mirror
-        const auto i_mirror = index / num_bytes_per_mirror;
-        const auto i_byte = index - i_mirror * num_bytes_per_mirror;
+        // index = i_byte + num_bytes_per_quadrant * i_mirror
+        const auto i_mirror = index / num_bytes_per_quadrant;
+        const auto i_byte = index - i_mirror * num_bytes_per_quadrant;
 
         const auto i_elem_offset = i_byte * 8;
 
@@ -152,7 +152,7 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
         // process 8 by 8 elements
         for (size_t i_elem = i_elem_offset; i_elem < i_elem_offset + 8; ++i_elem)
         {
-          if (i_elem < config.num_elements_per_mirror())
+          if (i_elem < config.num_elements_per_quadrant())
           {
 
             // algorithm:
@@ -213,27 +213,27 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
   }
   else
   {
-    //  config.type == +MirrorBitMaskArrayType::FLUX_X or FLUX_Y or FLUX_Z
+    //  config.type == +MirrorAndGhostBitMaskArrayType::FLUX_X or FLUX_Y or FLUX_Z
 
     const auto flux_dir = [&config]() {
-      if (config.type == +MirrorBitMaskArrayType::FLUX_X)
+      if (config.type == +MirrorAndGhostBitMaskArrayType::FLUX_X)
         return IX;
-      else if (config.type == +MirrorBitMaskArrayType::FLUX_Y)
+      else if (config.type == +MirrorAndGhostBitMaskArrayType::FLUX_Y)
         return IY;
-      else if (config.type == +MirrorBitMaskArrayType::FLUX_Z)
+      else if (config.type == +MirrorAndGhostBitMaskArrayType::FLUX_Z)
         return IZ;
       return IX;
     }();
 
     Kokkos::parallel_for(
-      "MirrorBitMaskArray<dim, device_t>::update_mask - type FLUX",
+      "MirrorAndGhostBitMaskArray<dim, device_t>::update_mask - type FLUX",
       Kokkos::RangePolicy<exec_space>(0, num_iterations),
       KOKKOS_LAMBDA(const size_t index) {
         uint8_t res = 0;
 
-        // index = i_byte + num_bytes_per_mirror * i_mirror
-        const auto i_mirror = index / num_bytes_per_mirror;
-        const auto i_byte = index - i_mirror * num_bytes_per_mirror;
+        // index = i_byte + num_bytes_per_quadrant * i_mirror
+        const auto i_mirror = index / num_bytes_per_quadrant;
+        const auto i_byte = index - i_mirror * num_bytes_per_quadrant;
 
         const auto i_elem_offset = i_byte * 8;
 
@@ -243,7 +243,7 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
         // process 8 by 8 elements
         for (size_t i_elem = i_elem_offset; i_elem < i_elem_offset + 8; ++i_elem)
         {
-          if (i_elem < config.num_elements_per_mirror())
+          if (i_elem < config.num_elements_per_quadrant())
           {
 
             // algorithm:
@@ -301,26 +301,44 @@ MirrorBitMaskArray<dim, device_t>::update_mask(
       });
   }
 
-} // MirrorBitMaskArray<dim, device_t>::update_mask
+} // MirrorAndGhostBitMaskArray<dim, device_t>::update_mask
 
 // ====================================================================
 // ====================================================================
 template <size_t dim, typename device_t>
 void
-MirrorBitMaskArray<dim, device_t>::reset(size_t num_mirrors)
+MirrorAndGhostBitMaskArray<dim, device_t>::reset(size_t num_mirrors, size_t num_ghosts)
 {
-  // update offsets and sizes (on host)
-  m_mirror_bit_mask_configs_host(0).offset = 0;
-  m_mirror_bit_mask_configs_host(0).size =
+  //
+  // update offsets and sizes (on host) - mirror quadrants
+  //
+  m_mirror_bit_mask_configs_host(0).offset[BitMask::MIRROR] = 0;
+  m_mirror_bit_mask_configs_host(0).size[BitMask::MIRROR] =
     m_mirror_bit_mask_configs_host(0).bit_mask_size_in_bytes(num_mirrors);
 
-  for (size_t i_mask = 1; i_mask < m_num_mirror_bit_mask; ++i_mask)
+  for (size_t i_mask = 1; i_mask < m_num_bit_mask; ++i_mask)
   {
-    m_mirror_bit_mask_configs_host(i_mask).offset =
-      m_mirror_bit_mask_configs_host(i_mask - 1).offset +
-      m_mirror_bit_mask_configs_host(i_mask - 1).size;
-    m_mirror_bit_mask_configs_host(i_mask).size =
+    m_mirror_bit_mask_configs_host(i_mask).offset[BitMask::MIRROR] =
+      m_mirror_bit_mask_configs_host(i_mask - 1).offset[BitMask::MIRROR] +
+      m_mirror_bit_mask_configs_host(i_mask - 1).size[BitMask::MIRROR];
+    m_mirror_bit_mask_configs_host(i_mask).size[BitMask::MIRROR] =
       m_mirror_bit_mask_configs_host(i_mask).bit_mask_size_in_bytes(num_mirrors);
+  }
+
+  //
+  // update offsets and sizes (on host) - ghost quadrants
+  //
+  m_mirror_bit_mask_configs_host(0).offset[BitMask::GHOST] = 0;
+  m_mirror_bit_mask_configs_host(0).size[BitMask::GHOST] =
+    m_mirror_bit_mask_configs_host(0).bit_mask_size_in_bytes(num_ghosts);
+
+  for (size_t i_mask = 1; i_mask < m_num_bit_mask; ++i_mask)
+  {
+    m_mirror_bit_mask_configs_host(i_mask).offset[BitMask::GHOST] =
+      m_mirror_bit_mask_configs_host(i_mask - 1).offset[BitMask::GHOST] +
+      m_mirror_bit_mask_configs_host(i_mask - 1).size[BitMask::GHOST];
+    m_mirror_bit_mask_configs_host(i_mask).size[BitMask::GHOST] =
+      m_mirror_bit_mask_configs_host(i_mask).bit_mask_size_in_bytes(num_ghosts);
   }
 
   // copy back configs on device
@@ -328,55 +346,57 @@ MirrorBitMaskArray<dim, device_t>::reset(size_t num_mirrors)
                     m_mirror_bit_mask_configs_host.logical_view());
 
   // compute total size and resize storage
-  size_t total_size = 0;
-  for (size_t i_mask = 0; i_mask < m_num_mirror_bit_mask; ++i_mask)
+  Kokkos::Array<size_t, 2> total_size{ 0, 0 };
+  for (size_t i_mask = 0; i_mask < m_num_bit_mask; ++i_mask)
   {
-    total_size += m_mirror_bit_mask_configs_host(i_mask).size;
+    total_size[BitMask::MIRROR] += m_mirror_bit_mask_configs_host(i_mask).size[BitMask::MIRROR];
+    total_size[BitMask::GHOST] += m_mirror_bit_mask_configs_host(i_mask).size[BitMask::GHOST];
   }
 
-  m_storage.resize(total_size);
+  m_storage_mirror.resize(total_size[BitMask::MIRROR]);
+  m_storage_ghost.resize(total_size[BitMask::GHOST]);
 
-  // for (size_t i_mask = 0; i_mask < m_num_mirror_bit_mask; ++i_mask)
+  // for (size_t i_mask = 0; i_mask < m_num_bit_mask; ++i_mask)
   // {
   //   m_mirror_bit_mask_configs_host(i_mask).print();
   // }
 
-} // MirrorBitMaskArray<dim, device_t>::reset
+} // MirrorAndGhostBitMaskArray<dim, device_t>::reset
 
 // ====================================================================
 // ====================================================================
 template <size_t dim, typename device_t>
 size_t
-MirrorBitMaskArray<dim, device_t>::register_mirror_bit_mask(
-  block_size_t<dim> const & block_sizes,
-  shift_t<dim> const &      shift,
-  block_size_t<dim> const & cell_ghost_sizes,
-  MirrorBitMaskArrayType    mirror_bit_mask_type)
+MirrorAndGhostBitMaskArray<dim, device_t>::register_mirror_bit_mask(
+  block_size_t<dim> const &      block_sizes,
+  shift_t<dim> const &           shift,
+  block_size_t<dim> const &      cell_ghost_sizes,
+  MirrorAndGhostBitMaskArrayType mirror_bit_mask_type)
 {
   // get new mirror mirror bit mask id
-  auto mirror_bit_mask_id = m_num_mirror_bit_mask;
+  auto mirror_bit_mask_id = m_num_bit_mask;
 
   // create new config
-  const auto config = MirrorBitMaskConfig<dim>(
+  const auto config = MirrorAndGhostBitMaskConfig<dim>(
     mirror_bit_mask_id, block_sizes, shift, cell_ghost_sizes, mirror_bit_mask_type);
 
   // add a new config in array (on host)
-  m_mirror_bit_mask_configs_host.resize(m_num_mirror_bit_mask + 1);
+  m_mirror_bit_mask_configs_host.resize(m_num_bit_mask + 1);
   m_mirror_bit_mask_configs_host(mirror_bit_mask_id) = config;
 
-  m_num_mirror_bit_mask++;
+  m_num_bit_mask++;
 
   return mirror_bit_mask_id;
 
-} // MirrorBitMaskArray<dim, device_t>::register_mirror_bit_mask
+} // MirrorAndGhostBitMaskArray<dim, device_t>::register_mirror_bit_mask
 
 // ====================================================================
 // ====================================================================
 template <size_t dim, typename device_t>
 size_t
-MirrorBitMaskArray<dim, device_t>::register_mirror_bit_mask(
-  block_size_t<dim> const &      block_sizes,
-  MirrorBitMaskArrayType const & mirror_bit_mask_type)
+MirrorAndGhostBitMaskArray<dim, device_t>::register_mirror_bit_mask(
+  block_size_t<dim> const &              block_sizes,
+  MirrorAndGhostBitMaskArrayType const & mirror_bit_mask_type)
 {
   // special case when dealing with a flux array
   const auto shift = get_shift<dim>(0);
@@ -384,37 +404,38 @@ MirrorBitMaskArray<dim, device_t>::register_mirror_bit_mask(
 
   return register_mirror_bit_mask(block_sizes, shift, cell_ghost_sizes, mirror_bit_mask_type);
 
-} // MirrorBitMaskArray<dim, device_t>::register_mirror_bit_mask
+} // MirrorAndGhostBitMaskArray<dim, device_t>::register_mirror_bit_mask
 
 // ====================================================================
 // ====================================================================
 template <size_t dim, typename device_t>
 void
-MirrorBitMaskArray<dim, device_t>::update_all_masks(
+MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
   MeshMap<dim, device_t> &                           mesh_map,
   MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
   NeighborConnectivity<dim, device_t> const &        mirror_connectivity)
 {
   // 1. resize configs array on device
-  m_mirror_bit_mask_configs.resize(m_num_mirror_bit_mask);
+  m_mirror_bit_mask_configs.resize(m_num_bit_mask);
 
   // 2.
   // - recompute all offsets and sizes (and update configs on device)
   // - copy configuration on device
-  // - resize storage
-  reset(static_cast<size_t>(mesh_map.get_amr_mesh_info().local_num_mirrors()));
+  // - resize storage (mirror and ghost)
+  reset(static_cast<size_t>(mesh_map.get_amr_mesh_info().local_num_mirrors()),
+        static_cast<size_t>(mesh_map.get_amr_mesh_info().local_num_ghosts()));
 
   // 3. recompute mask pattern
-  for (size_t i_mask = 0; i_mask < m_num_mirror_bit_mask; ++i_mask)
+  for (size_t i_mask = 0; i_mask < m_num_bit_mask; ++i_mask)
   {
     update_mask(Lock{}, mesh_map, mirror_quad_metadata, mirror_connectivity, i_mask);
   }
 
-} // MirrorBitMaskArray<dim, device_t>::update_all_masks
+} // MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks
 
 // explicit template instantiation
-template class MirrorBitMaskArray<2, kalypsso::DefaultDevice>;
-template class MirrorBitMaskArray<3, kalypsso::DefaultDevice>;
+template class MirrorAndGhostBitMaskArray<2, kalypsso::DefaultDevice>;
+template class MirrorAndGhostBitMaskArray<3, kalypsso::DefaultDevice>;
 
 } // namespace core
 
