@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 /**
- * \file MirrorQuadrantUtilsMetadata.h
+ * \file MirrorAndGhostQuadrantUtilsMetadata.h
  *
- * This is a container for metadata related to mirror quadrants (used in ghost exchange).
+ * This is a container for metadata related to mirror and ghost quadrants (used for computing MPI
+ * ghost exchange patterns).
  */
-#ifndef KALYPSSO_CORE_MIRRORBITMASKARRAY_H_
-#define KALYPSSO_CORE_MIRRORBITMASKARRAY_H_
+#ifndef KALYPSSO_CORE_MIRRORANDGHOSTBITMASKARRAY_H_
+#define KALYPSSO_CORE_MIRRORANDGHOSTBITMASKARRAY_H_
 
 #include <Kokkos_Macros.hpp>
 #include <kalypsso/core/kalypsso_core_config.h>
@@ -30,40 +31,51 @@ namespace core
 
 // clang-format off
 /**
- * An enum type to represent all possible ghost shapes types for creating a MirrorBitMask.
+ * An enum type to represent all possible ghost shapes types for creating a bit mask.
  *
  * When type is
  * - CELL_CENTER : all cell in the mirror block is individually evaluated to know if is it participating the MPI communication
  * - FLUX_X : only one face participate to communication (either left or right along X axis depending on the position of the MPI neighbor)
  */
-BETTER_ENUM(MirrorBitMaskArrayType, uint8_t,
+BETTER_ENUM(MirrorAndGhostBitMaskArrayType, uint8_t,
             CELL_CENTER = 0,
             FLUX_X = 1,
             FLUX_Y = 2,
             FLUX_Z = 3)
 // clang-format on
 
+// clang-format off
+/**
+ * An enum type to represent all possible ghost shapes types for creating a MirrorBitMask.
+ */
+BETTER_ENUM(BitMask,
+            uint8_t,
+            MIRROR = 0,
+            GHOST = 1)
+// clang-format on
+
+
 // ====================================================================
 // ====================================================================
 // ====================================================================
 /**
- * Configuration of a mirror bit mask type.
+ * Configuration of a mirror / ghost bit mask pattern.
  */
 template <size_t dim>
-struct MirrorBitMaskConfig
+struct MirrorAndGhostBitMaskConfig
 {
-  MirrorBitMaskConfig(size_t                    mirror_bit_mask_id_,
-                      block_size_t<dim> const & block_sizes_,
-                      shift_t<dim> const &      shift_,
-                      block_size_t<dim> const & cell_ghost_sizes_,
-                      MirrorBitMaskArrayType    type_)
+  MirrorAndGhostBitMaskConfig(size_t                         mirror_bit_mask_id_,
+                              block_size_t<dim> const &      block_sizes_,
+                              shift_t<dim> const &           shift_,
+                              block_size_t<dim> const &      cell_ghost_sizes_,
+                              MirrorAndGhostBitMaskArrayType type_)
     : mirror_bit_mask_id(mirror_bit_mask_id_)
     , block_sizes(block_sizes_)
     , shift(shift_)
     , cell_ghost_sizes(cell_ghost_sizes_)
     , type(type_)
-    , offset(0)
-    , size(0)
+    , offset({ 0, 0 })
+    , size({ 0, 0 })
   {}
 
   //! bit mask id (key to retrieve a given mask among others)
@@ -79,29 +91,29 @@ struct MirrorBitMaskConfig
   block_size_t<dim> cell_ghost_sizes;
 
   //! type of bit mask array
-  MirrorBitMaskArrayType type;
+  MirrorAndGhostBitMaskArrayType type;
 
-  //! offset within storage at which the bit mask array starts
-  size_t offset;
+  //! offset within storage at which the bit mask array starts (one for mirror, another for ghost)
+  Kokkos::Array<size_t, 2> offset;
 
   //! size (in bytes)
-  size_t size;
+  Kokkos::Array<size_t, 2> size;
 
   //! number of elements (equal to the number of cells when dealing with cell-centered data) per
-  //! mirror octant
+  //! mirror (or ghost) quadrant
   KOKKOS_INLINE_FUNCTION
   size_t
-  num_elements_per_mirror() const
+  num_elements_per_quadrant() const
   {
     return static_cast<size_t>(Kokkos::dim_prod(block_sizes));
   }
 
-  //! number of bytes per mirror octant
+  //! number of bytes per mirror (or ghost) quadrant
   KOKKOS_INLINE_FUNCTION
   size_t
-  num_bytes_per_mirror() const
+  num_bytes_per_quadrant() const
   {
-    return ((num_elements_per_mirror() + 7) / 8);
+    return ((num_elements_per_quadrant() + 7) / 8);
   }
 
   //! bit mask size in number of elements
@@ -109,7 +121,7 @@ struct MirrorBitMaskConfig
   size_t
   bit_mask_size(size_t num_mirror_quadrants) const
   {
-    return num_elements_per_mirror() * num_mirror_quadrants;
+    return num_elements_per_quadrant() * num_mirror_quadrants;
   }
 
   //! bit mask size in bytes (for memory allocation)
@@ -117,37 +129,40 @@ struct MirrorBitMaskConfig
   size_t
   bit_mask_size_in_bytes(size_t num_mirror_quadrants) const
   {
-    return num_bytes_per_mirror() * num_mirror_quadrants;
+    return num_bytes_per_quadrant() * num_mirror_quadrants;
   }
 
   //! print config
   void
   print()
   {
-    KALYPSSO_INFO("Bit mask array config #{} offset={} size={} block_size= {} {} type={}",
+    KALYPSSO_INFO("Bit mask array config #{} offset_mirror={} size_mirror={} offset_ghost={} "
+                  "size_ghost={} block_size= {} {} type={}",
                   mirror_bit_mask_id,
-                  offset,
-                  size,
+                  offset[BitMask::MIRROR],
+                  size[BitMask::MIRROR],
+                  offset[BitMask::GHOST],
+                  size[BitMask::GHOST],
                   block_sizes[IX],
                   block_sizes[IY],
                   type._to_string());
   }
 
-}; // struct MirrorBitMaskConfig
+}; // struct MirrorAndGhostBitMaskConfig
 
 // ====================================================================
 // ====================================================================
 template <size_t dim>
 KOKKOS_FUNCTION auto
-make_neighbor_quadrant_ghost_box(key_t const &                    key,
-                                 key_t const &                    neigh_key,
-                                 MirrorBitMaskConfig<dim> const & config) -> Box<dim>;
+make_neighbor_quadrant_ghost_box(key_t const &                            key,
+                                 key_t const &                            neigh_key,
+                                 MirrorAndGhostBitMaskConfig<dim> const & config) -> Box<dim>;
 
 // ====================================================================
 // ====================================================================
 // ====================================================================
 /**
- * \class MirrorBitMaskArray
+ * \class MirrorAndGhostBitMaskArray
  *
  * \brief Compute and store an array of mirror bit mask.
  *
@@ -183,7 +198,7 @@ make_neighbor_quadrant_ghost_box(key_t const &                    key,
  *
  */
 template <size_t dim, typename device_t>
-class MirrorBitMaskArray
+class MirrorAndGhostBitMaskArray
 {
 public:
   using exec_space = typename device_t::execution_space;
@@ -201,16 +216,19 @@ private:
   ConfigMap const & m_config_map;
 
   //! raw storage for all mirror bit mask
-  DataArray<storage_t, device_t> m_storage;
+  DataArray<storage_t, device_t> m_storage_mirror;
+
+  //! raw storage for all ghost bit mask
+  DataArray<storage_t, device_t> m_storage_ghost;
 
   //! number of bit mask
-  size_t m_num_mirror_bit_mask;
+  size_t m_num_bit_mask;
 
-  //! array of MirrorBitMaskConfig (should be rare to have more than 8 configs)
-  DataArray<MirrorBitMaskConfig<dim>, device_t> m_mirror_bit_mask_configs;
+  //! array of MirrorAndGhostBitMaskConfig (should be rare to have more than 8 configs)
+  DataArray<MirrorAndGhostBitMaskConfig<dim>, device_t> m_mirror_bit_mask_configs;
 
   //! host mirror of the bit mask configs
-  DataArray<MirrorBitMaskConfig<dim>, kalypsso::HostDevice> m_mirror_bit_mask_configs_host;
+  DataArray<MirrorAndGhostBitMaskConfig<dim>, kalypsso::HostDevice> m_mirror_bit_mask_configs_host;
 
   /**
    * Reset configuration and memory.
@@ -218,10 +236,13 @@ private:
    * Here we do multiple things:
    * - recompute mask's offset and mask's size for all masks, update mask configuration on host
    * - copy mask configurations on device
-   * - resize storage
+   * - resize storage (mirror and ghost)
+   *
+   * \param[in] num_mirrors number of mirror quadrants
+   * \param[in] num_ghosts number of ghost quadrants
    */
   void
-  reset(size_t num_mirrors);
+  reset(size_t num_mirrors, size_t num_ghosts);
 
   //! This struct is only defined as way to protect some public API to be called inadvertedly
   struct Lock
@@ -231,16 +252,17 @@ private:
 
 public:
   //! constructor
-  MirrorBitMaskArray(ParallelEnv const & par_env, ConfigMap const & config_map)
+  MirrorAndGhostBitMaskArray(ParallelEnv const & par_env, ConfigMap const & config_map)
     : m_par_env(par_env)
     , m_config_map(config_map)
-    , m_storage("MirrorBitMaskArray_storage", 0)
-    , m_num_mirror_bit_mask(0)
-    , m_mirror_bit_mask_configs("MirrorBitMaskConfigs", 8)
-    , m_mirror_bit_mask_configs_host("MirrorBitMaskConfigs_host", 8) {};
+    , m_storage_mirror("MirrorAndGhostBitMaskArray_storage_mirror", 0)
+    , m_storage_ghost("MirrorAndGhostBitMaskArray_storage_ghost", 0)
+    , m_num_bit_mask(0)
+    , m_mirror_bit_mask_configs("MirrorAndGhostBitMaskConfigs", 8)
+    , m_mirror_bit_mask_configs_host("MirrorAndGhostBitMaskConfigs_host", 8) {};
 
   //! destructor
-  ~MirrorBitMaskArray() = default;
+  ~MirrorAndGhostBitMaskArray() = default;
 
   /**
    * Register a cell-center mirror bit mask associated to a given ghost pattern.
@@ -254,10 +276,10 @@ public:
    * \param[in] mirror_bit_mask_type
    */
   size_t
-  register_mirror_bit_mask(block_size_t<dim> const & block_sizes,
-                           shift_t<dim> const &      shift,
-                           block_size_t<dim> const & cell_ghost_sizes,
-                           MirrorBitMaskArrayType    mirror_bit_mask_type);
+  register_mirror_bit_mask(block_size_t<dim> const &      block_sizes,
+                           shift_t<dim> const &           shift,
+                           block_size_t<dim> const &      cell_ghost_sizes,
+                           MirrorAndGhostBitMaskArrayType mirror_bit_mask_type);
 
   /**
    * Register a mirror bit mask associated to a type of mask (e.g. FLUX_X).
@@ -266,8 +288,8 @@ public:
    * \param[in] mirror_bit_mask_type
    */
   size_t
-  register_mirror_bit_mask(block_size_t<dim> const &      block_sizes,
-                           MirrorBitMaskArrayType const & mirror_bit_mask_type);
+  register_mirror_bit_mask(block_size_t<dim> const &              block_sizes,
+                           MirrorAndGhostBitMaskArrayType const & mirror_bit_mask_type);
 
   /**
    * Get mask config.
@@ -308,37 +330,61 @@ public:
                    NeighborConnectivity<dim, device_t> const &        mirror_connectivity);
 
   /**
-   * Return a valid mirror bit mask array (unmanaged kokkos view on device)
+   * Return a valid bit mask array for mirror quadrants (unmanaged kokkos view on device)
    *
    * \param[in] mirror_bit_mask_id identifies the bit mask array to update
    */
   auto
-  get_mirror_bit_mask(size_t mirror_bit_mask_id) -> bit_mask_view_t
+  get_mirror_bit_mask(size_t bit_mask_id) -> bit_mask_view_t
   {
-    KOKKOS_ASSERT((mirror_bit_mask_id < m_num_mirror_bit_mask) &&
-                  "Invalid value for mirror_bit_mask_id");
+    KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
-    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mirror_bit_mask_id).offset < m_storage.size() &&
-                  "Invalid storage size");
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR] <
+                    m_storage_mirror.size() &&
+                  "Invalid storage size (mirror)");
 
-    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mirror_bit_mask_id).offset +
-                      m_mirror_bit_mask_configs_host(mirror_bit_mask_id).size <=
-                    m_storage.size() &&
-                  "Invalid storage size");
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR] +
+                      m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::MIRROR] <=
+                    m_storage_mirror.size() &&
+                  "Invalid storage size (mirror)");
 
-    return bit_mask_view_t(m_storage.data() +
-                             m_mirror_bit_mask_configs_host(mirror_bit_mask_id).offset,
-                           m_mirror_bit_mask_configs_host(mirror_bit_mask_id).size);
+    return bit_mask_view_t(m_storage_mirror.data() +
+                             m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR],
+                           m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::MIRROR]);
   }
 
-}; // class MirrorBitMaskArray
+  /**
+   * Return a valid bit mask array for ghost quadrants (unmanaged kokkos view on device)
+   *
+   * \param[in] bit_mask_id identifies the bit mask array to update
+   */
+  auto
+  get_ghost_bit_mask(size_t bit_mask_id) -> bit_mask_view_t
+  {
+    KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
+
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST] <
+                    m_storage_ghost.size() &&
+                  "Invalid storage size (mirror)");
+
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST] +
+                      m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::GHOST] <=
+                    m_storage_ghost.size() &&
+                  "Invalid storage size (mirror)");
+
+    return bit_mask_view_t(m_storage_ghost.data() +
+                             m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST],
+                           m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::GHOST]);
+  }
+
+}; // class MirrorAndGhostBitMaskArray
 
 // explicit template instantiation
-extern template class MirrorBitMaskArray<2, kalypsso::DefaultDevice>;
-extern template class MirrorBitMaskArray<3, kalypsso::DefaultDevice>;
+extern template class MirrorAndGhostBitMaskArray<2, kalypsso::DefaultDevice>;
+extern template class MirrorAndGhostBitMaskArray<3, kalypsso::DefaultDevice>;
 
 } // namespace core
 
 } // namespace kalypsso
 
-#endif // KALYPSSO_CORE_MIRRORBITMASKARRAY_H_
+#endif // KALYPSSO_CORE_MIRRORANDGHOSTBITMASKARRAY_H_

@@ -116,7 +116,7 @@ kalypsso_add_test(MirrorQuadrantUtilsMetadata_test TEST_USE_MPI_OFF core/MirrorQ
 
 kalypsso_add_test(NeighborLocalOffsets_test TEST_USE_MPI_OFF core/NeighborLocalOffsets_test.cpp main.cpp)
 
-kalypsso_add_test(MirrorBitMaskArray_test TEST_USE_MPI_OFF core/MirrorBitMaskArray_test.cpp main.cpp)
+kalypsso_add_test(MirrorAndGhostBitMaskArray_test TEST_USE_MPI_OFF core/MirrorAndGhostBitMaskArray_test.cpp main.cpp)
 
 kalypsso_add_test(utils_sector_test TEST_USE_MPI_OFF core/utils_sector_test.cpp main.cpp)
 
