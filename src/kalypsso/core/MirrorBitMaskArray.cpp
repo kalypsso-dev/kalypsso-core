@@ -42,7 +42,7 @@ make_neighbor_quadrant_ghost_box(key_t const &                      key,
                                  Kokkos::Array<bool, dim> const &   is_brick_periodic) -> Box<dim>
 {
   auto neighbor_box = Box<dim>(convert_coord<dim, int32_t, real_t>(config.shift),
-                               convert_coord<dim, int32_t, real_t>(config.ghost_sizes));
+                               convert_coord<dim, int32_t, real_t>(config.cell_ghost_sizes));
 
   // use vertex coordinates
   const auto dx_neigh = compute_cell_length<dim>(neigh_key, config.block_sizes[IX]);
@@ -350,7 +350,7 @@ size_t
 MirrorBitMaskArray<dim, device_t>::register_mirror_bit_mask(
   block_size_t<dim> const & block_sizes,
   shift_t<dim> const &      shift,
-  block_size_t<dim> const & ghost_sizes,
+  block_size_t<dim> const & cell_ghost_sizes,
   MirrorBitMaskArrayType    mirror_bit_mask_type)
 {
   // get new mirror mirror bit mask id
@@ -358,7 +358,7 @@ MirrorBitMaskArray<dim, device_t>::register_mirror_bit_mask(
 
   // create new config
   const auto config = MirrorBitMaskConfig<dim>(
-    mirror_bit_mask_id, block_sizes, shift, ghost_sizes, mirror_bit_mask_type);
+    mirror_bit_mask_id, block_sizes, shift, cell_ghost_sizes, mirror_bit_mask_type);
 
   // add a new config in array (on host)
   m_mirror_bit_mask_configs_host.resize(m_num_mirror_bit_mask + 1);
@@ -380,9 +380,9 @@ MirrorBitMaskArray<dim, device_t>::register_mirror_bit_mask(
 {
   // special case when dealing with a flux array
   const auto shift = get_shift<dim>(0);
-  const auto ghost_sizes = get_block_size<dim>(0);
+  const auto cell_ghost_sizes = get_block_size<dim>(0);
 
-  return register_mirror_bit_mask(block_sizes, shift, ghost_sizes, mirror_bit_mask_type);
+  return register_mirror_bit_mask(block_sizes, shift, cell_ghost_sizes, mirror_bit_mask_type);
 
 } // MirrorBitMaskArray<dim, device_t>::register_mirror_bit_mask
 
