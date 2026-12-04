@@ -3,12 +3,12 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 /**
- * \file MirrorBitMaskArray_test.cpp
+ * \file MirrorAndGhostBitMaskArray_test.cpp
  *
- * unit test for class MirrorBitMaskArray.
+ * unit test for class MirrorAndGhostBitMaskArray.
  */
 
-#include <kalypsso/core/MirrorBitMaskArray.h>
+#include <kalypsso/core/MirrorAndGhostBitMaskArray.h>
 #include <kalypsso/core/kalypsso_core_config.h>
 #include <kalypsso/core/kokkos_shared.h>
 #include <kalypsso/core/models/Hydro.h>
@@ -20,7 +20,7 @@
 
 #include <kalypsso/core/MirrorQuadrantUtilsMetadata.h>
 #include <kalypsso/core/NeighborConnectivity.h>
-#include <kalypsso/core/MirrorBitMaskArray.h>
+#include <kalypsso/core/MirrorAndGhostBitMaskArray.h>
 #include <kalypsso/core/utils_sector.h>
 
 #include <test_common/InitialAMRSetup.h>
@@ -102,39 +102,39 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
   const auto active_neighbors = mirror_quadrant_utils_metadata.active_neighbors();
 
   // create a MirrorBitMaskConfig
-  auto mirror_bit_mask_array = core::MirrorBitMaskArray<dim, device_t>(par_env, config_map);
+  auto mirror_bit_mask_array = core::MirrorAndGhostBitMaskArray<dim, device_t>(par_env, config_map);
 
   mirror_bit_mask_array.register_mirror_bit_mask(block_sizes,
                                                  get_shift<dim>(-1),
                                                  block_sizes + 2 * 1,
-                                                 core::MirrorBitMaskArrayType::CELL_CENTER);
+                                                 core::MirrorAndGhostBitMaskArrayType::CELL_CENTER);
   mirror_bit_mask_array.register_mirror_bit_mask(block_sizes,
                                                  get_shift<dim>(-2),
                                                  block_sizes + 2 * 2,
-                                                 core::MirrorBitMaskArrayType::CELL_CENTER);
+                                                 core::MirrorAndGhostBitMaskArrayType::CELL_CENTER);
 
   auto flux_block_sizes_x = block_sizes;
   flux_block_sizes_x[IX] += 1;
   mirror_bit_mask_array.register_mirror_bit_mask(flux_block_sizes_x,
-                                                 core::MirrorBitMaskArrayType::FLUX_X);
+                                                 core::MirrorAndGhostBitMaskArrayType::FLUX_X);
 
   auto flux_block_sizes_y = block_sizes;
   flux_block_sizes_y[IY] += 1;
   mirror_bit_mask_array.register_mirror_bit_mask(flux_block_sizes_y,
-                                                 core::MirrorBitMaskArrayType::FLUX_Y);
+                                                 core::MirrorAndGhostBitMaskArrayType::FLUX_Y);
 
   if constexpr (dim == 3)
   {
     auto flux_block_sizes_z = block_sizes;
     flux_block_sizes_z[IZ] += 1;
     mirror_bit_mask_array.register_mirror_bit_mask(flux_block_sizes_z,
-                                                   core::MirrorBitMaskArrayType::FLUX_Z);
+                                                   core::MirrorAndGhostBitMaskArrayType::FLUX_Z);
   }
 
   mirror_bit_mask_array.update_all_masks(
     *mesh_map, mirror_quadrant_utils_metadata, neighbor_connectivity);
 
-  auto mask_id = 2;
+  auto mask_id = 0;
 
   const uint8_t num_sectors = (dim == 2) ? 9 : 27;
 
@@ -229,7 +229,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
           } // for sector
 
           // print mask
-          const auto mirror_offset = mask_config.num_bytes_per_mirror() * mirror_id;
+          const auto mirror_offset = mask_config.num_bytes_per_quadrant() * mirror_id;
 
           for (int j = mask_config.block_sizes[IY] - 1; j >= 0; --j)
           {
@@ -355,7 +355,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
           } // for sector
 
           // print mask
-          const auto mirror_offset = mask_config.num_bytes_per_mirror() * mirror_id;
+          const auto mirror_offset = mask_config.num_bytes_per_quadrant() * mirror_id;
 
           for (int k = mask_config.block_sizes[IZ] - 1; k >= 0; --k)
           {
