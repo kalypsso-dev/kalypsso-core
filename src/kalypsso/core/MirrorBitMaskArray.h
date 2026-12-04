@@ -55,12 +55,12 @@ struct MirrorBitMaskConfig
   MirrorBitMaskConfig(size_t                    mirror_bit_mask_id_,
                       block_size_t<dim> const & block_sizes_,
                       shift_t<dim> const &      shift_,
-                      block_size_t<dim> const & ghost_sizes_,
+                      block_size_t<dim> const & cell_ghost_sizes_,
                       MirrorBitMaskArrayType    type_)
     : mirror_bit_mask_id(mirror_bit_mask_id_)
     , block_sizes(block_sizes_)
     , shift(shift_)
-    , ghost_sizes(ghost_sizes_)
+    , cell_ghost_sizes(cell_ghost_sizes_)
     , type(type_)
     , offset(0)
     , size(0)
@@ -76,7 +76,7 @@ struct MirrorBitMaskConfig
   shift_t<dim> shift;
 
   //! ghost cell pattern sizes (same as in DataArrayGhostedBlock)
-  block_size_t<dim> ghost_sizes;
+  block_size_t<dim> cell_ghost_sizes;
 
   //! type of bit mask array
   MirrorBitMaskArrayType type;
@@ -250,13 +250,13 @@ public:
    *
    * \param[in] block size
    * \param[in] shift ghost pattern origin (lower left corner in cell coordinates)
-   * \param[in] ghost_sizes ghost pattern sizes
+   * \param[in] cell_ghost_sizes ghost cell pattern sizes
    * \param[in] mirror_bit_mask_type
    */
   size_t
   register_mirror_bit_mask(block_size_t<dim> const & block_sizes,
                            shift_t<dim> const &      shift,
-                           block_size_t<dim> const & ghost_sizes,
+                           block_size_t<dim> const & cell_ghost_sizes,
                            MirrorBitMaskArrayType    mirror_bit_mask_type);
 
   /**
