@@ -9,6 +9,7 @@
 
 #include <kalypsso/core/orchard_key.h>
 #include <kalypsso/core/brick_utils.h>
+#include <kalypsso/core/kalypsso_comm_config.h>
 
 namespace kalypsso
 {
@@ -83,8 +84,103 @@ make_neighbor_quadrant_ghost_box(key_t const &                            key,
 // ====================================================================
 template <size_t dim, typename device_t>
 void
-MirrorAndGhostBitMaskArray<dim, device_t>::exchange_all_masks()
-{}
+MirrorAndGhostBitMaskArray<dim, device_t>::exchange_all_masks(AMRmesh<dim> const & amr_mesh)
+{
+
+  // total number of MPI procs
+  const auto num_procs = m_par_env.size();
+
+  // vector of MPI request for asynchronous send and receives
+  std::vector<MPI_Request> requests;
+
+  size_t num_requests_recv = 0;
+  size_t num_requests_send = 0;
+
+  //
+  // Compute the total number of MPI request (send and receive)
+  //
+  for (auto iproc = 0; iproc < num_procs; ++iproc)
+  {
+    const auto nghosts = amr_mesh.local_num_ghosts(iproc);
+    KALYPSSO_ASSERT(nghosts >= 0);
+    if (nghosts > 0)
+    {
+      num_requests_recv += m_num_bit_mask;
+    }
+
+    const auto nmirrors = amr_mesh.local_num_mirrors(iproc);
+    KALYPSSO_ASSERT(nmirrors >= 0);
+    if (nmirrors > 0)
+    {
+      num_requests_send += m_num_bit_mask;
+    }
+  }
+  requests.resize(num_requests_recv + num_requests_send);
+
+  //
+  // Start to receive ghost data. num_recv is the total number of message to receive.
+  //
+  uint32_t num_recv = 0;
+  for (auto iproc = 0; iproc < num_procs; ++iproc)
+  {
+    // number of ghosts quadrants owned by remote MPI process iproc
+    const auto nghosts = amr_mesh.local_num_ghosts(iproc);
+    KALYPSSO_ASSERT(nghosts >= 0);
+
+    // if nghosts = 0, it means MPI process don't actually own ghosts, we won't receive any data
+    // from MPI process iproc
+
+    // MPI process iproc actually owns interesting data, we want to receive those data
+    if (nghosts > 0)
+    {
+      for (size_t i_mask = 0; i_mask < m_num_bit_mask; ++i_mask)
+      {
+
+        const auto recv_buff = get_ghost_bit_mask(i_mask, amr_mesh, static_cast<size_t>(iproc));
+
+        requests[num_recv] = m_par_env.comm().MPI_Irecv(
+          recv_buff, iproc, KALYPSSO_COMM_GHOST_EXCHANGE_TAG + static_cast<int>(i_mask));
+
+        num_recv++;
+      }
+    }
+  } // end for iproc
+
+  //
+  // Start to send mirror data. num_send is the total number of message to send.
+  //
+  uint32_t num_send = 0;
+  for (auto iproc = 0; iproc < num_procs; ++iproc)
+  {
+    // number of mirror quadrants owned by current MPI process to be filled
+    const auto nmirrors = amr_mesh.local_num_mirrors(iproc);
+    KALYPSSO_ASSERT(nmirrors >= 0);
+
+    // if nmirrors = 0, it means current MPI process don't need to send data to MPI process
+    // iproc
+
+    if (nmirrors > 0)
+    {
+      for (size_t i_mask = 0; i_mask < m_num_bit_mask; ++i_mask)
+      {
+
+        const auto send_buff = get_mirror_bit_mask(i_mask, amr_mesh, static_cast<size_t>(iproc));
+
+        requests[num_requests_recv + num_send] = m_par_env.comm().MPI_Isend(
+          send_buff, iproc, KALYPSSO_COMM_GHOST_EXCHANGE_TAG + static_cast<int>(i_mask));
+
+        num_send++;
+      }
+    }
+  } // end for iproc
+
+  //
+  // let's wait for all send/recv comm to finish
+  //
+  m_par_env.comm().MPI_Waitall(static_cast<int32_t>(num_requests_recv + num_requests_send),
+                               requests.data());
+
+} // MirrorAndGhostBitMaskArray<dim, device_t>::exchange_all_masks
 
 // ====================================================================
 // ====================================================================
@@ -405,6 +501,7 @@ template <size_t dim, typename device_t>
 void
 MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
   MeshMap<dim, device_t> &                           mesh_map,
+  AMRmesh<dim> const &                               amr_mesh,
   MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
   NeighborConnectivity<dim, device_t> const &        mirror_connectivity)
 {
@@ -418,14 +515,14 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
   reset(static_cast<size_t>(mesh_map.get_amr_mesh_info().local_num_mirrors()),
         static_cast<size_t>(mesh_map.get_amr_mesh_info().local_num_ghosts()));
 
-  // 3. recompute mask pattern
+  // 3. recompute mask pattern for all mirror quadrants
   for (size_t i_mask = 0; i_mask < m_num_bit_mask; ++i_mask)
   {
     update_mask(InternalToken{}, mesh_map, mirror_quad_metadata, mirror_connectivity, i_mask);
   }
 
   // 4. MPI exchange
-  exchange_all_masks();
+  exchange_all_masks(amr_mesh);
 
 } // MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks
 
