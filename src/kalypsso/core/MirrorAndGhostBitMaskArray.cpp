@@ -18,20 +18,6 @@ namespace core
 
 // ====================================================================
 // ====================================================================
-/**
- * Make a box associated to a neighbor key (in p4est vertex space coordinates).
- *
- * \param[in] key current (quadrant) key
- * \param[in] neigh_key neighbor (quadrant) key
- * \param[in] config mirror bit mask config
- * \param[in] dir direction assoiated with the neighbor
- * \param[in] brick_sizes brick sizes
- * \param[in] is_brick_periodic array of boolean indicating if periodic border conditions are
- * applied
- *
- * \note direction may be used when periodic border conditions are used to check if the neighbor is
- * actually on the other side of the domain
- */
 template <size_t dim>
 KOKKOS_FUNCTION auto
 make_neighbor_quadrant_ghost_box(key_t const &                            key,
@@ -92,6 +78,13 @@ make_neighbor_quadrant_ghost_box(key_t const &                            key,
   return neighbor_box;
 
 } // make_neighbor_quadrant_ghost_box
+
+// ====================================================================
+// ====================================================================
+template <size_t dim, typename device_t>
+void
+MirrorAndGhostBitMaskArray<dim, device_t>::exchange_all_masks()
+{}
 
 // ====================================================================
 // ====================================================================
@@ -430,6 +423,9 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
   {
     update_mask(InternalToken{}, mesh_map, mirror_quad_metadata, mirror_connectivity, i_mask);
   }
+
+  // 4. MPI exchange
+  exchange_all_masks();
 
 } // MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks
 

@@ -16,6 +16,7 @@
 #include <kalypsso/core/kokkos_shared.h>
 #include <kalypsso/core/kalypsso_data_container.h> // for DataArray, DataArrayHost, DataArrayGhostedBlock<dim, device_t>
 #include <kalypsso/core/utils_block.h> // for definition of type block_size_t and shift_t
+#include <kalypsso/core/brick_utils.h> // for definition of type brick_size_t
 #include <kalypsso/core/MeshMap.h> // for orchard_key_view_t, amr_map_t and access to mirror keys
 #include <kalypsso/core/MirrorQuadrantUtilsMetadata.h>
 #include <kalypsso/core/NeighborConnectivity.h>
@@ -152,11 +153,28 @@ struct MirrorAndGhostBitMaskConfig
 
 // ====================================================================
 // ====================================================================
+/**
+ * Make a box associated to a neighbor key (in p4est vertex space coordinates).
+ *
+ * \param[in] key current (quadrant) key
+ * \param[in] neigh_key neighbor (quadrant) key
+ * \param[in] config mirror bit mask config
+ * \param[in] dir direction assoiated with the neighbor
+ * \param[in] brick_sizes brick sizes
+ * \param[in] is_brick_periodic array of boolean indicating if periodic border conditions are
+ * applied
+ *
+ * \note direction may be used when periodic border conditions are used to check if the neighbor is
+ * actually on the other side of the domain
+ */
 template <size_t dim>
 KOKKOS_FUNCTION auto
 make_neighbor_quadrant_ghost_box(key_t const &                            key,
                                  key_t const &                            neigh_key,
-                                 MirrorAndGhostBitMaskConfig<dim> const & config) -> Box<dim>;
+                                 MirrorAndGhostBitMaskConfig<dim> const & config,
+                                 Kokkos::Array<int8_t, dim> const &       dir,
+                                 brick_size_t<dim> const &                brick_sizes,
+                                 Kokkos::Array<bool, dim> const & is_brick_periodic) -> Box<dim>;
 
 // ====================================================================
 // ====================================================================
@@ -210,7 +228,7 @@ public:
 
 private:
   //! parallel environment
-  ParallelEnvDevice m_par_env;
+  ParallelEnvDevice m_par_env_dev;
 
   //! config map (input parameter)
   ConfigMap const & m_config_map;
@@ -244,6 +262,14 @@ private:
   void
   reset(size_t num_mirrors, size_t num_ghosts);
 
+  /**
+   * MPI exchange mirror/ghost bit mask.
+   *
+   * MPI exchanges are done in place, no additional memory allocation.
+   */
+  void
+  exchange_all_masks();
+
   //! This struct is only defined as way to protect some public API to be called inadvertedly
   //! this is the passkey idiom
 public:
@@ -257,7 +283,7 @@ public:
 public:
   //! constructor
   MirrorAndGhostBitMaskArray(ParallelEnv const & par_env, ConfigMap const & config_map)
-    : m_par_env(par_env)
+    : m_par_env_dev(par_env)
     , m_config_map(config_map)
     , m_storage_mirror("MirrorAndGhostBitMaskArray_storage_mirror", 0)
     , m_storage_ghost("MirrorAndGhostBitMaskArray_storage_ghost", 0)
@@ -267,6 +293,17 @@ public:
 
   //! destructor
   ~MirrorAndGhostBitMaskArray() = default;
+
+  // =========================================================================
+  // =========================================================================
+  uint64_t
+  allocated_size_in_bytes()
+  {
+    uint64_t total = 0;
+    total += m_storage_mirror.allocated_size_in_bytes();
+    total += m_storage_ghost.allocated_size_in_bytes();
+    return total;
+  }
 
   /**
    * Register a cell-center mirror bit mask associated to a given ghost pattern.
