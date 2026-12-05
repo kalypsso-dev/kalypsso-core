@@ -227,8 +227,11 @@ public:
     Kokkos::View<storage_t *, device_t, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 
 private:
-  //! parallel environment
-  ParallelEnvDevice m_par_env_dev;
+  //! parallel environment (for device use)
+  ParallelEnvDevice const m_par_env_dev;
+
+  //! parallel environment (for host use)
+  ParallelEnv const & m_par_env;
 
   //! config map (input parameter)
   ConfigMap const & m_config_map;
@@ -266,9 +269,10 @@ private:
    * MPI exchange mirror/ghost bit mask.
    *
    * MPI exchanges are done in place, no additional memory allocation.
+   *
    */
   void
-  exchange_all_masks();
+  exchange_all_masks(AMRmesh<dim> const & amr_mesh);
 
   //! This struct is only defined as way to protect some public API to be called inadvertedly
   //! this is the passkey idiom
@@ -283,7 +287,8 @@ public:
 public:
   //! constructor
   MirrorAndGhostBitMaskArray(ParallelEnv const & par_env, ConfigMap const & config_map)
-    : m_par_env_dev(par_env)
+    : m_par_env(par_env)
+    , m_par_env_dev(par_env)
     , m_config_map(config_map)
     , m_storage_mirror("MirrorAndGhostBitMaskArray_storage_mirror", 0)
     , m_storage_ghost("MirrorAndGhostBitMaskArray_storage_ghost", 0)
@@ -368,6 +373,7 @@ public:
    */
   void
   update_all_masks(MeshMap<dim, device_t> &                           mesh_map,
+                   AMRmesh<dim> const &                               amr_mesh,
                    MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
                    NeighborConnectivity<dim, device_t> const &        mirror_connectivity);
 
@@ -396,6 +402,26 @@ public:
   }
 
   /**
+   * Return sub-array of bit mask values associated to mirrors of given MPI process.
+   */
+  auto
+  get_mirror_bit_mask(size_t bit_mask_id, AMRmesh<dim> const & amr_mesh, size_t iproc)
+    -> bit_mask_view_t
+  {
+    const auto nmirrors = amr_mesh.local_num_mirrors(iproc);
+    const auto mirror_proc_offset = amr_mesh.ghost()->mirror_proc_offsets[iproc];
+
+    const auto size_in_bytes =
+      m_mirror_bit_mask_configs_host(bit_mask_id).bit_mask_size_in_bytes(nmirrors);
+
+    const auto offset_in_bytes =
+      m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR] +
+      mirror_proc_offset * m_mirror_bit_mask_configs_host(bit_mask_id).bit_mask_size_in_bytes(1);
+
+    return bit_mask_view_t(m_storage_mirror.data() + offset_in_bytes, size_in_bytes);
+  }
+
+  /**
    * Return a valid bit mask array for ghost quadrants (unmanaged kokkos view on device)
    *
    * \param[in] bit_mask_id identifies the bit mask array to update
@@ -417,6 +443,26 @@ public:
     return bit_mask_view_t(m_storage_ghost.data() +
                              m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST],
                            m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::GHOST]);
+  }
+
+  /**
+   * Return sub-array of bit mask values associated to ghost quadrants of given MPI process.
+   */
+  auto
+  get_ghost_bit_mask(size_t bit_mask_id, AMRmesh<dim> const & amr_mesh, size_t iproc)
+    -> bit_mask_view_t
+  {
+    const auto nghosts = amr_mesh.local_num_ghosts(iproc);
+    const auto ghost_proc_offset = amr_mesh.ghost()->proc_offsets[iproc];
+
+    const auto size_in_bytes =
+      m_mirror_bit_mask_configs_host(bit_mask_id).bit_mask_size_in_bytes(nghosts);
+
+    const auto offset_in_bytes =
+      m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST] +
+      ghost_proc_offset * m_mirror_bit_mask_configs_host(bit_mask_id).bit_mask_size_in_bytes(1);
+
+    return bit_mask_view_t(m_storage_ghost.data() + offset_in_bytes, size_in_bytes);
   }
 
 }; // class MirrorAndGhostBitMaskArray
