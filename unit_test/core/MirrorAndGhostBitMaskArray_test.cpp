@@ -132,7 +132,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
   }
 
   mirror_bit_mask_array.update_all_masks(
-    *mesh_map, mirror_quadrant_utils_metadata, neighbor_connectivity);
+    *mesh_map, amr_mesh, mirror_quadrant_utils_metadata, neighbor_connectivity);
 
   auto mask_id = 0;
 
@@ -156,7 +156,8 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
     KALYPSSO_INFO("===================== 2D TEST =====================");
     if (par_env.rank() == 0)
     {
-      const auto mask = mirror_bit_mask_array.get_mirror_bit_mask(mask_id);
+      const auto mask_mirror = mirror_bit_mask_array.get_mirror_bit_mask(mask_id);
+      const auto mask_ghost = mirror_bit_mask_array.get_ghost_bit_mask(mask_id);
       const auto mask_config = mirror_bit_mask_array.mask_config(mask_id);
 
       for (int mirror_id = 0; mirror_id < orchard_keys_mirror.size(); ++mirror_id)
@@ -239,7 +240,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
               const auto ielem = i + mask_config.block_sizes[IX] * j;
               const auto byte = ielem / 8;
               const auto bit = ielem - 8 * byte;
-              const auto tmp = mask(mirror_offset + byte);
+              const auto tmp = mask_mirror(mirror_offset + byte);
               const auto value = (tmp >> bit) & 0x1;
               printf("%d ", value);
             }
@@ -247,6 +248,28 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
           } // for j
         } // if
       } // for mirror_id
+
+      for (int ighost : { 1338, 1361, 1316 })
+      {
+        const auto ghost_id = ighost - amr_mesh.local_num_quadrants();
+        const auto ghost_offset = mask_config.num_bytes_per_quadrant() * ghost_id;
+
+        for (int j = mask_config.block_sizes[IY] - 1; j >= 0; --j)
+        {
+          printf("ighost=%d ghost_id=%d Ghost mask j = %d | ", j, ighost, ghost_id);
+          for (int i = 0; i < mask_config.block_sizes[IX]; ++i)
+          {
+            const auto ielem = i + mask_config.block_sizes[IX] * j;
+            const auto byte = ielem / 8;
+            const auto bit = ielem - 8 * byte;
+            const auto tmp = mask_ghost(ghost_offset + byte);
+            const auto value = (tmp >> bit) & 0x1;
+            printf("%d ", value);
+          }
+          printf("\n");
+        } // for j
+      }
+
     } // rank == 0
   } // dim ==2
   else if constexpr (dim == 3)
