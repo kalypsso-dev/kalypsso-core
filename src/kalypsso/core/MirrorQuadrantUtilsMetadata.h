@@ -180,11 +180,15 @@ private:
   void
   update_mirror_mpi_ranks(AMRmesh<dim> const & amr_mesh);
 
-  //! After AMR cycle, mesh changed, i.e. mirrors changed, so here we update
-  //! the array of associated global indexes
-  void
-  update_mirror_global_indexes(MeshMap<dim, device_t> const & mesh_map,
-                               AMRmesh<dim> const &           amr_mesh);
+  //! This struct is only defined as way to protect some public API to be called inadvertedly
+  //! this is the passkey idiom
+public:
+  struct InternalToken
+  {
+  private:
+    explicit InternalToken() = default;
+    friend class MirrorQuadrantUtilsMetadata;
+  };
 
 public:
   // ====================================================================
@@ -227,6 +231,20 @@ public:
   {
     return m_active_neighbors;
   }
+
+  // ====================================================================
+  // ====================================================================
+  /** After AMR cycle, mesh changed, i.e. mirrors changed, so here we update
+   * the array of associated global indexes.
+   *
+   * \param[in] mesh_map Unordered map of AMR keys
+   * \param[in] amr_mesh
+   * \note should be considered as private API (hence InternalToken as first argument)
+   */
+  void
+  update_mirror_global_indexes(InternalToken,
+                               MeshMap<dim, device_t> const & mesh_map,
+                               AMRmesh<dim> const &           amr_mesh);
 
   // ====================================================================
   // ====================================================================

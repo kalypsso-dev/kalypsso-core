@@ -98,7 +98,7 @@ make_neighbor_quadrant_ghost_box(key_t const &                            key,
 template <size_t dim, typename device_t>
 void
 MirrorAndGhostBitMaskArray<dim, device_t>::update_mask(
-  Lock,
+  InternalToken,
   MeshMap<dim, device_t> &                           mesh_map,
   MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
   NeighborConnectivity<dim, device_t> const &        mirror_connectivity,
@@ -428,7 +428,7 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
   // 3. recompute mask pattern
   for (size_t i_mask = 0; i_mask < m_num_bit_mask; ++i_mask)
   {
-    update_mask(Lock{}, mesh_map, mirror_quad_metadata, mirror_connectivity, i_mask);
+    update_mask(InternalToken{}, mesh_map, mirror_quad_metadata, mirror_connectivity, i_mask);
   }
 
 } // MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks
