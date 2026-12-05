@@ -472,7 +472,7 @@ MeshGhostsExchanger<dim, T, device_t>::do_mpi_send_recv()
       num_requests_send++;
     }
   }
-  requests.reserve(num_requests_recv + num_requests_send);
+  requests.resize(num_requests_recv + num_requests_send);
 
   //
   // Start to receive ghost data. num_recv is the total number of message to receive.
@@ -662,7 +662,6 @@ MeshGhostsExchanger<dim, T, device_t>::do_mpi_send_recv_inplace(
   uint32_t num_requests_recv = 0;
   uint32_t num_requests_send = 0;
 
-  // the following could be factorized in AMRmesh class (where the ghost object is stored)
   //
   // Compute the total number of MPI request (send and receive)
   //
@@ -682,7 +681,7 @@ MeshGhostsExchanger<dim, T, device_t>::do_mpi_send_recv_inplace(
       num_requests_send++;
     }
   }
-  requests.reserve(num_requests_recv + num_requests_send);
+  requests.resize(num_requests_recv + num_requests_send);
 
   //
   // Start to receive ghost data. num_recv is the total number of message to receive.
@@ -691,7 +690,7 @@ MeshGhostsExchanger<dim, T, device_t>::do_mpi_send_recv_inplace(
   for (auto iproc = 0; iproc < num_procs; ++iproc)
   {
     // number of ghosts quadrants owned by remote MPI process iproc
-    auto nghosts = m_amr_mesh.local_num_ghosts(iproc);
+    const auto nghosts = m_amr_mesh.local_num_ghosts(iproc);
     KALYPSSO_ASSERT(nghosts >= 0);
 
     // if nghosts = 0, it means MPI process don't actually own ghosts, we won't receive any data
