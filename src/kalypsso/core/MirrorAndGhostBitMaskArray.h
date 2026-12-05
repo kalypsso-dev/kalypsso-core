@@ -245,9 +245,13 @@ private:
   reset(size_t num_mirrors, size_t num_ghosts);
 
   //! This struct is only defined as way to protect some public API to be called inadvertedly
-  struct Lock
+  //! this is the passkey idiom
+public:
+  struct InternalToken
   {
-    explicit Lock() = default;
+  private:
+    explicit InternalToken() = default;
+    friend class MirrorAndGhostBitMaskArray;
   };
 
 public:
@@ -301,17 +305,18 @@ public:
   }
 
   /**
-   * Recompute a mirror bit mask (after AMR cycle, the list of mirror octant changed)
+   * Recompute a mirror bit mask (after AMR cycle, the list of mirror octant changed).
    *
    * This member is intended to be called inside update_all_masks, which is responsible for resizing
-   * storage. It should be a private member of this class, but nvcc compiler need to ha
+   * storage. It should be a private member of this class, but nvcc compiler doesn't allow private
+   * member to define Kokkos Lambda's
    *
    * \param[in] mesh_map to get access to orchard keys (as kokkos view) and amr_mesh_info
    * \param[in] mirror_quad_metadata mirror quad neighborhood connectivity information
    * \param[in] mirror_bit_mask_id identifies the bit mask array to update
    */
   void
-  update_mask(Lock,
+  update_mask(InternalToken,
               MeshMap<dim, device_t> &                           mesh_map,
               MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
               NeighborConnectivity<dim, device_t> const &        mirror_connectivity,
