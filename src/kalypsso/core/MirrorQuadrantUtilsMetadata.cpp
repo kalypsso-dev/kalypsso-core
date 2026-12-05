@@ -72,6 +72,7 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update_mirror_mpi_ranks(AMRmesh<dim>
 template <size_t dim, typename device_t>
 void
 MirrorQuadrantUtilsMetadata<dim, device_t>::update_mirror_global_indexes(
+  InternalToken,
   MeshMap<dim, device_t> const & mesh_map,
   AMRmesh<dim> const &           amr_mesh)
 {
@@ -127,7 +128,7 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update(
   [[maybe_unused]] ConfigMap const &          config_map)
 {
   // update mirror global indexes
-  update_mirror_global_indexes(mesh_map, amr_mesh);
+  update_mirror_global_indexes(InternalToken{}, mesh_map, amr_mesh);
 
   // update ghost and mirror mpi ranks
   update_ghost_mpi_ranks(amr_mesh);
@@ -144,6 +145,10 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update(
   const auto amr_mesh_info = mesh_map.get_amr_mesh_info();
   const auto local_num_quadrants = amr_mesh_info.local_num_quadrants();
   const auto local_num_ghosts = amr_mesh_info.local_num_ghosts();
+
+  const auto mirror_quadrant_mpi_ranks_dev = m_mirror_quadrant_mpi_ranks;
+  const auto ghost_quadrant_mpi_ranks_dev = m_ghost_quadrant_mpi_ranks;
+  const auto active_neighbors_dev = m_active_neighbors;
 
   Kokkos::parallel_for(
     "compute active neighbor flags",
@@ -170,12 +175,12 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update(
 
       if (is_ghost and is_not_outside)
       {
-        if (m_ghost_quadrant_mpi_ranks(ighost) == m_mirror_quadrant_mpi_ranks(mirror_id))
+        if (ghost_quadrant_mpi_ranks_dev(ighost) == mirror_quadrant_mpi_ranks_dev(mirror_id))
         {
           is_active = true;
         }
       }
-      m_active_neighbors(index) = is_active;
+      active_neighbors_dev(index) = is_active;
     });
 
 } // MirrorQuadrantUtilsMetadata<dim, device_t>::update
