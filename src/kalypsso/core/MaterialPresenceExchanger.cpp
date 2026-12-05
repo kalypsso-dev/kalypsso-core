@@ -141,7 +141,7 @@ MaterialPresenceExchanger<dim, device_t>::do_mpi_send_recv()
       num_requests_send++;
     }
   }
-  requests.reserve(num_requests_recv + num_requests_send);
+  requests.resize(num_requests_recv + num_requests_send);
 
   //
   // Start to receive ghost data. num_recv is the total number of message to receive.
