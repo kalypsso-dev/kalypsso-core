@@ -311,7 +311,6 @@ public:
   exchange_inplace(DataArrayGhostedBlock_t userdata_ghosted_block)
   {
 
-    // make sure m_send buffer was allocated with the right size
     assertm(static_cast<size_t>(m_amr_mesh.local_num_mirrors() + m_amr_mesh.local_num_ghosts()) ==
               static_cast<size_t>(userdata_ghosted_block.num_quadrants()),
             "[MeshGhostsExchanger::exchange_inplace] input data has wrong size");
