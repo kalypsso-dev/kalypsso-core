@@ -22,15 +22,15 @@ using block_size_t = Kokkos::Array<int32_t, dim>;
 
 template <size_t dim, typename T>
 KOKKOS_INLINE_FUNCTION auto
-make_kokkos_array(T value)
+make_kokkos_array(T value) -> Kokkos::Array<T, dim>
 {
   if constexpr (dim == 2)
   {
-    return Kokkos::Array<T, 2>{ value, value };
+    return { value, value };
   }
   else if constexpr (dim == 3)
   {
-    return Kokkos::Array<T, 3>{ value, value, value };
+    return { value, value, value };
   }
 }
 
@@ -161,15 +161,15 @@ to_face_multiindex(Kokkos::Array<int32_t, dim> const & ijk, int32_t direction)
 //! create uniform block size
 template <size_t dim>
 auto
-get_block_size(int32_t value)
+get_block_size(int32_t value) -> block_size_t<dim>
 {
   if constexpr (dim == 2)
   {
-    return block_size_t<2>{ value, value };
+    return { value, value };
   }
   else if constexpr (dim == 3)
   {
-    return block_size_t<3>{ value, value, value };
+    return { value, value, value };
   }
 }
 
@@ -182,31 +182,29 @@ using coord_t = Kokkos::Array<T, dim>;
 //! Create coordinates from a single value (all components equal)
 template <size_t dim, typename T>
 KOKKOS_INLINE_FUNCTION auto
-make_coord(T value)
+make_coord(T value) -> coord_t<dim, T>
 {
   if constexpr (dim == 2)
   {
-    return coord_t<2, T>{ value, value };
+    return { value, value };
   }
   else if constexpr (dim == 3)
   {
-    return coord_t<3, T>{ value, value, value };
+    return { value, value, value };
   }
 };
 
 template <size_t dim, typename T, typename T2>
 KOKKOS_INLINE_FUNCTION auto
-convert_coord(coord_t<dim, T> const & coord)
+convert_coord(coord_t<dim, T> const & coord) -> coord_t<dim, T2>
 {
   if constexpr (dim == 2)
   {
-    return coord_t<2, T2>{ static_cast<T2>(coord[0]), static_cast<T2>(coord[1]) };
+    return { static_cast<T2>(coord[0]), static_cast<T2>(coord[1]) };
   }
   else if constexpr (dim == 3)
   {
-    return coord_t<3, T2>{ static_cast<T2>(coord[0]),
-                           static_cast<T2>(coord[1]),
-                           static_cast<T2>(coord[2]) };
+    return { static_cast<T2>(coord[0]), static_cast<T2>(coord[1]), static_cast<T2>(coord[2]) };
   }
 };
 
@@ -217,15 +215,15 @@ using shift_t = coord_t<dim, int32_t>;
 //! create uniform shift
 template <size_t dim>
 KOKKOS_INLINE_FUNCTION auto
-get_shift(int32_t value)
+get_shift(int32_t value) -> shift_t<dim>
 {
   if constexpr (dim == 2)
   {
-    return shift_t<2>{ value, value };
+    return { value, value };
   }
   else if constexpr (dim == 3)
   {
-    return shift_t<3>{ value, value, value };
+    return { value, value, value };
   }
 }
 
@@ -643,7 +641,7 @@ are_face_coords_valid(coord_t<dim> const & coords, block_size_t<dim> const & fbS
  */
 template <size_t dim>
 KOKKOS_INLINE_FUNCTION auto
-face_to_center(coord_t<dim> const & face_coords, block_size_t<dim> const & fbSizes)
+face_to_center(coord_t<dim> const & face_coords, block_size_t<dim> const & fbSizes) -> coord_t<dim>
 {
 
   coord_t<dim> center_coords = face_coords;
@@ -791,10 +789,9 @@ ARG_MIN3(T a0, T a1, T a2)
 // =======================================================
 template <size_t dim>
 KOKKOS_INLINE_FUNCTION auto
-max_flux_block_sizes(block_size_t<dim> const & bSizes)
+max_flux_block_sizes(block_size_t<dim> const & bSizes) -> block_size_t<dim>
 {
   block_size_t<dim> res = bSizes;
-
 
   if constexpr (dim == 2)
   {
@@ -829,11 +826,11 @@ max_flux_block_sizes(block_size_t<dim> const & bSizes)
 // |___________|____________|
 template <size_t dim>
 KOKKOS_INLINE_FUNCTION auto
-get_local_position(coord_t<dim> const & coordinates)
+get_local_position(coord_t<dim> const & coordinates) -> Kokkos::Array<int, dim>
 {
   if constexpr (dim == 2)
   {
-    return Kokkos::Array<int, 2>{
+    return {
       // clang-format off
       coordinates[IX] - 2 * (coordinates[IX] / 2),
       coordinates[IY] - 2 * (coordinates[IY] / 2)
@@ -842,7 +839,7 @@ get_local_position(coord_t<dim> const & coordinates)
   }
   else if constexpr (dim == 3)
   {
-    return Kokkos::Array<int, 3>{
+    return {
       // clang-format off
       coordinates[IX] - 2 * (coordinates[IX] / 2),
       coordinates[IY] - 2 * (coordinates[IY] / 2),
@@ -870,11 +867,11 @@ get_local_position(coord_t<dim> const & coordinates)
 // |___________|____________|
 template <size_t dim>
 KOKKOS_INLINE_FUNCTION auto
-get_local_position2(coord_t<dim> const & coordinates)
+get_local_position2(coord_t<dim> const & coordinates) -> Kokkos::Array<int, dim>
 {
   if constexpr (dim == 2)
   {
-    return Kokkos::Array<int, 2>{
+    return {
       // clang-format off
       2 * (coordinates[IX] - 2 * (coordinates[IX] / 2)) - 1,
       2 * (coordinates[IY] - 2 * (coordinates[IY] / 2)) - 1
@@ -883,7 +880,7 @@ get_local_position2(coord_t<dim> const & coordinates)
   }
   else if constexpr (dim == 3)
   {
-    return Kokkos::Array<int, 3>{
+    return {
       // clang-format off
       2 * (coordinates[IX] - 2 * (coordinates[IX] / 2)) - 1,
       2 * (coordinates[IY] - 2 * (coordinates[IY] / 2)) - 1,
