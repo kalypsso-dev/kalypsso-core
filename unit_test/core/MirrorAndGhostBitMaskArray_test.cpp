@@ -270,6 +270,34 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
         } // for j
       }
 
+      // print mask offset,size
+      for (size_t mask_id = 0; mask_id < mirror_bit_mask_array.num_bit_mask(); ++mask_id)
+      {
+        const auto mask_config = mirror_bit_mask_array.mask_config(mask_id);
+        printf("mask_id=%ld mirror_offset=%ld mirror_size=%ld ghost_offset=%ld ghost_size=%ld\n",
+               mask_id,
+               mask_config.offset[core::BitMask::MIRROR],
+               mask_config.size[core::BitMask::MIRROR],
+               mask_config.offset[core::BitMask::GHOST],
+               mask_config.size[core::BitMask::GHOST]);
+      }
+
+
+      // print offsets
+      for (size_t mask_id = 0; mask_id < mirror_bit_mask_array.num_bit_mask(); ++mask_id)
+      {
+        const auto bit_mask_offsets = mirror_bit_mask_array.get_mirror_bit_mask_offsets(mask_id);
+        const auto begin = mirror_bit_mask_array.mask_config(mask_id).offset[core::BitMask::MIRROR];
+        const auto end =
+          begin + mirror_bit_mask_array.mask_config(mask_id).size[core::BitMask::MIRROR];
+        printf("mask_id=%ld bit_mask_offset begin=%ld end=%ld\n", mask_id, begin, end);
+        for (size_t i = 0; i < bit_mask_offsets.extent(0); ++i)
+        {
+          printf(
+            "mask_id=%d offset(%ld)=%ld\n", mask_id, i, bit_mask_offsets(i) - bit_mask_offsets(0));
+        }
+      }
+
     } // rank == 0
   } // dim ==2
   else if constexpr (dim == 3)
