@@ -226,6 +226,9 @@ public:
   using bit_mask_view_t =
     Kokkos::View<storage_t *, device_t, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 
+  using bit_mask_offsets_view_t =
+    Kokkos::View<size_t *, device_t, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+
 private:
   //! parallel environment (for device use)
   ParallelEnvDevice const m_par_env_dev;
@@ -241,6 +244,12 @@ private:
 
   //! raw storage for all ghost bit mask
   DataArray<storage_t, device_t> m_storage_ghost;
+
+  //! raw storage for all mirror byte offsets
+  DataArray<size_t, device_t> m_storage_mirror_byte_offsets;
+
+  //! raw storage for all ghost byte offsets
+  DataArray<size_t, device_t> m_storage_ghost_byte_offsets;
 
   //! number of bit mask
   size_t m_num_bit_mask;
@@ -292,9 +301,11 @@ public:
     , m_config_map(config_map)
     , m_storage_mirror("MirrorAndGhostBitMaskArray_storage_mirror", 0)
     , m_storage_ghost("MirrorAndGhostBitMaskArray_storage_ghost", 0)
+    , m_storage_mirror_byte_offsets("MirrorAndGhostBitMaskArray_storage_mirror_byte_offsets", 0)
+    , m_storage_ghost_byte_offsets("MirrorAndGhostBitMaskArray_storage_ghost_byte_offsets", 0)
     , m_num_bit_mask(0)
     , m_mirror_bit_mask_configs("MirrorAndGhostBitMaskConfigs", 8)
-    , m_mirror_bit_mask_configs_host("MirrorAndGhostBitMaskConfigs_host", 8){};
+    , m_mirror_bit_mask_configs_host("MirrorAndGhostBitMaskConfigs_host", 8) {};
 
   //! destructor
   ~MirrorAndGhostBitMaskArray() = default;
@@ -307,6 +318,8 @@ public:
     uint64_t total = 0;
     total += m_storage_mirror.allocated_size_in_bytes();
     total += m_storage_ghost.allocated_size_in_bytes();
+    total += m_storage_mirror_byte_offsets.allocated_size_in_bytes();
+    total += m_storage_ghost_byte_offsets.allocated_size_in_bytes();
     return total;
   }
 
@@ -376,6 +389,20 @@ public:
                    AMRmesh<dim> const &                               amr_mesh,
                    MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
                    NeighborConnectivity<dim, device_t> const &        mirror_connectivity);
+
+  /**
+   * Udpate mask byte offsets (considered as private API).
+   */
+  void update_mask_byte_offsets(InternalToken);
+
+  /**
+   * Return the number of bit masks.
+   */
+  auto
+  num_bit_mask() const
+  {
+    return m_num_bit_mask;
+  }
 
   /**
    * Return a valid bit mask array for mirror quadrants (unmanaged kokkos view on device)
@@ -450,9 +477,8 @@ public:
    * Return sub-array of bit mask values associated to ghost quadrants of given MPI process.
    */
   auto
-  get_ghost_bit_mask(size_t               bit_mask_id,
-                     AMRmesh<dim> const & amr_mesh,
-                     size_t               iproc) -> bit_mask_view_t
+  get_ghost_bit_mask(size_t bit_mask_id, AMRmesh<dim> const & amr_mesh, size_t iproc)
+    -> bit_mask_view_t
   {
     const auto nghosts = amr_mesh.local_num_ghosts(iproc);
     const auto ghost_proc_offset = amr_mesh.ghost()->proc_offsets[iproc];
@@ -465,6 +491,31 @@ public:
       ghost_proc_offset * m_mirror_bit_mask_configs_host(bit_mask_id).bit_mask_size_in_bytes(1);
 
     return bit_mask_view_t(m_storage_ghost.data() + offset_in_bytes, size_in_bytes);
+  }
+
+  /**
+   * Return a valid bit mask array for mirror quadrants (unmanaged kokkos view on device)
+   *
+   * \param[in] mirror_bit_mask_id identifies the bit mask array to update
+   */
+  auto
+  get_mirror_bit_mask_offsets(size_t bit_mask_id) -> bit_mask_offsets_view_t
+  {
+    KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
+
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR] <
+                    m_storage_mirror.size() &&
+                  "Invalid storage size (mirror)");
+
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR] +
+                      m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::MIRROR] <=
+                    m_storage_mirror.size() &&
+                  "Invalid storage size (mirror)");
+
+    return bit_mask_offsets_view_t(
+      m_storage_mirror_byte_offsets.data() +
+        m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR],
+      m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::MIRROR]);
   }
 
 }; // class MirrorAndGhostBitMaskArray

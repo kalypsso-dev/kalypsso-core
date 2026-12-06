@@ -524,7 +524,79 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
   // 4. MPI exchange
   exchange_all_masks(amr_mesh);
 
+  // 5. compute mask byte offsets that will be used to pack/unpack MPI message with user data
+  update_mask_byte_offsets(InternalToken{});
+
 } // MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks
+
+// ====================================================================
+// ====================================================================
+template <size_t dim, typename device_t>
+void
+MirrorAndGhostBitMaskArray<dim, device_t>::update_mask_byte_offsets(InternalToken)
+{
+  // 1. retrieve total size (in bytes) of the mirror and ghost masks
+  Kokkos::Array<size_t, 2> total_size{ 0, 0 };
+  for (size_t i_mask = 0; i_mask < m_num_bit_mask; ++i_mask)
+  {
+    total_size[BitMask::MIRROR] += m_mirror_bit_mask_configs_host(i_mask).size[BitMask::MIRROR];
+    total_size[BitMask::GHOST] += m_mirror_bit_mask_configs_host(i_mask).size[BitMask::GHOST];
+  }
+
+  // 2. memory allocation for byte offsets
+  m_storage_mirror_byte_offsets.resize(total_size[BitMask::MIRROR] + 1);
+  m_storage_ghost_byte_offsets.resize(total_size[BitMask::GHOST] + 1);
+
+  // 3. parallel scan sum oll mask data
+  const auto storage_mirror = m_storage_mirror;
+  const auto storage_mirror_byte_offsets = m_storage_mirror_byte_offsets;
+
+  const auto storage_ghost = m_storage_ghost;
+  const auto storage_ghost_byte_offsets = m_storage_ghost_byte_offsets;
+
+  size_t total_mirror_elements = 0;
+  Kokkos::parallel_scan(
+    "ComputeOffsets on mirror",
+    total_size[BitMask::MIRROR],
+    KOKKOS_LAMBDA(const size_t i, size_t & update, const bool final) {
+      // Kokkos::popcount count the number of bits equal to 1
+      size_t count = static_cast<size_t>(Kokkos::popcount(storage_mirror(i)));
+
+      if (final)
+      {
+        storage_mirror_byte_offsets(i) = update;
+        // Last iteration also write the total offsets
+        if (i == total_size[BitMask::MIRROR] - 1)
+        {
+          storage_mirror_byte_offsets(total_size[BitMask::MIRROR]) = update + count;
+        }
+      }
+      update += count;
+    },
+    total_mirror_elements);
+
+  size_t total_ghost_elements = 0;
+  Kokkos::parallel_scan(
+    "ComputeOffsets on ghost",
+    total_size[BitMask::GHOST],
+    KOKKOS_LAMBDA(const size_t i, size_t & update, const bool final) {
+      // Kokkos::popcount count the number of bits equal to 1
+      size_t count = static_cast<size_t>(Kokkos::popcount(storage_ghost(i)));
+
+      if (final)
+      {
+        storage_ghost_byte_offsets(i) = update;
+        // Last iteration also write the total offsets
+        if (i == total_size[BitMask::GHOST] - 1)
+        {
+          storage_ghost_byte_offsets(total_size[BitMask::GHOST]) = update + count;
+        }
+      }
+      update += count;
+    },
+    total_ghost_elements);
+
+} // MirrorAndGhostBitMaskArray<dim, device_t>::update_mask_byte_offsets
 
 // explicit template instantiation
 template class MirrorAndGhostBitMaskArray<2, kalypsso::DefaultDevice>;
