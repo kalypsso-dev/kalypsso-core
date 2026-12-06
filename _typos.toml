@@ -2,6 +2,18 @@
 #
 # SPDX-License-Identifier: Unlicense
 
+[default]
+extend-ignore-re = [
+    # Ignore hexadecimal floating-point literals (e.g., 0x1.ba737bp-45)
+    "-?0[xX][0-9a-fA-F]+\\.[0-9a-fA-F]+[pP][+-]?[0-9]+",
+
+    # Ignore 0x-prefixed hex literals with underscores or suffixes (e.g., 0xDEADBEEF_u32)
+    "0[xX][0-9a-fA-F_]+[uUiIlL]*",
+
+    # Ignore bare 6- or 8-digit quoted hex strings/colors (e.g., "8ba1ff")
+    "\"[0-9a-fA-F]{6}([0-9a-fA-F]{2})?\"",
+]
+
 [files]
 extend-exclude = ["external/*", "doc/doxyfile.in", "dependencies/cmake/modulefile.in"]
 
