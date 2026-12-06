@@ -112,15 +112,19 @@ configure_file(StencilHelper_3d.ini StencilHelper_3d.ini COPYONLY)
 configure_file(mirror_test_2d.ini mirror_test_2d.ini COPYONLY)
 configure_file(mirror_test_3d.ini mirror_test_3d.ini COPYONLY)
 
-kalypsso_add_test(MirrorQuadrantUtilsMetadata_test TEST_USE_MPI_OFF core/MirrorQuadrantUtilsMetadata_test.cpp main.cpp)
+kalypsso_add_test(MirrorQuadrantUtilsMetadata_test TEST_USE_MPI_OFF
+                  core/MirrorQuadrantUtilsMetadata_test.cpp main.cpp)
 
-kalypsso_add_test(NeighborLocalOffsets_test TEST_USE_MPI_OFF core/NeighborLocalOffsets_test.cpp main.cpp)
+kalypsso_add_test(NeighborLocalOffsets_test TEST_USE_MPI_OFF core/NeighborLocalOffsets_test.cpp
+                  main.cpp)
 
-kalypsso_add_test(MirrorAndGhostBitMaskArray_test TEST_USE_MPI_OFF core/MirrorAndGhostBitMaskArray_test.cpp main.cpp)
+kalypsso_add_test(MirrorAndGhostBitMaskArray_test TEST_USE_MPI_OFF
+                  core/MirrorAndGhostBitMaskArray_test.cpp main.cpp)
 
 kalypsso_add_test(utils_sector_test TEST_USE_MPI_OFF core/utils_sector_test.cpp main.cpp)
 
-kalypsso_add_test(NeighborConnectivity_test TEST_USE_MPI_OFF core/NeighborConnectivity_test.cpp main.cpp)
+kalypsso_add_test(NeighborConnectivity_test TEST_USE_MPI_OFF core/NeighborConnectivity_test.cpp
+                  main.cpp)
 
 kalypsso_add_test(Box_test TEST_USE_MPI_OFF core/Box_test.cpp main.cpp)
 

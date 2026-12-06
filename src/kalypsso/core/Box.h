@@ -98,7 +98,7 @@ public:
   KOKKOS_INLINE_FUNCTION
   Box()
     : m_origin(make_coord<dim, real_t>(ZERO_F))
-    , m_shape(make_coord<dim, real_t>(ZERO_F)) {};
+    , m_shape(make_coord<dim, real_t>(ZERO_F)){};
 
   //! destructor
   KOKKOS_DEFAULTED_FUNCTION ~Box() = default;
