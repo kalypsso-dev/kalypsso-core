@@ -180,7 +180,7 @@ private:
   void
   update_mirror_mpi_ranks(AMRmesh<dim> const & amr_mesh);
 
-  //! This struct is only defined as way to protect some public API to be called inadvertedly
+  //! This struct is only defined as way to protect some public API to be called inadvertently
   //! this is the passkey idiom
 public:
   struct InternalToken

@@ -27,7 +27,7 @@ namespace core
  * \struct NeighborLocalOffsets
  *
  * This structure is just a helper to manipulate local offsets in the array of neighbors.
- * The array of neighbors stores id's of all neighbors to eahc quadrant, ordered by sectors.
+ * The array of neighbors stores id's of all neighbors to each quadrant, ordered by sectors.
  *
  * A sector identifies one of the neighbor region associated to a direction (see drawing below).
  *
