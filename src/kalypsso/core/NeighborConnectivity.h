@@ -90,7 +90,7 @@ public:
   using local_offsets_view_t = DataArray<local_offsets_t, device_t>;
 
   /**
-   * typename used to store global offsets in the list of neighbors to indiquate where
+   * typename used to store global offsets in the list of neighbors to indicate where
    * where the neighbors of a given quadrant start
    */
   using global_offsets_t = uint64_t;
@@ -320,8 +320,9 @@ private:
   // ==============================================================
   KOKKOS_INLINE_FUNCTION
   auto
-  count_edge_neighbors(Face::face_t face0, Face::face_t face1, key_t key_cur) const
-    -> neighbor_count_t;
+  count_edge_neighbors(Face::face_t face0,
+                       Face::face_t face1,
+                       key_t        key_cur) const -> neighbor_count_t;
 
   // ==============================================================
   // ==============================================================

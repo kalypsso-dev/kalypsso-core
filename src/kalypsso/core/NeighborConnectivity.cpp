@@ -151,8 +151,8 @@ NeighborConnectivity<dim, device_t>::report(ParallelEnv const & par_env, std::st
 // ====================================================================
 template <size_t dim, typename device_t>
 KOKKOS_INLINE_FUNCTION auto
-NeighborConnectivity<dim, device_t>::count_face_neighbors(Face::face_t face, key_t key_cur) const
-  -> neighbor_count_t
+NeighborConnectivity<dim, device_t>::count_face_neighbors(Face::face_t face,
+                                                          key_t key_cur) const -> neighbor_count_t
 {
   const auto dir = core::get_direction<dim>(face);
 
@@ -372,8 +372,8 @@ NeighborConnectivity<dim, device_t>::count_corner_neighbors(Face::face_t face0,
 // ====================================================================
 template <size_t dim, typename device_t>
 KOKKOS_INLINE_FUNCTION auto
-NeighborConnectivity<dim, device_t>::count_sector_neighbors(uint8_t sector, key_t key_cur) const
-  -> neighbor_count_t
+NeighborConnectivity<dim, device_t>::count_sector_neighbors(uint8_t sector,
+                                                            key_t key_cur) const -> neighbor_count_t
 {
 
   if constexpr (dim == 2)

@@ -159,7 +159,7 @@ struct MirrorAndGhostBitMaskConfig
  * \param[in] key current (quadrant) key
  * \param[in] neigh_key neighbor (quadrant) key
  * \param[in] config mirror bit mask config
- * \param[in] dir direction assoiated with the neighbor
+ * \param[in] dir direction associated with the neighbor
  * \param[in] brick_sizes brick sizes
  * \param[in] is_brick_periodic array of boolean indicating if periodic border conditions are
  * applied
@@ -186,9 +186,9 @@ make_neighbor_quadrant_ghost_box(key_t const &                            key,
  *
  * Here the purpose is to ease filling ghost cells in a DataArrayGhostedBlock. Filling ghost cell
  * data may require accessing data from a neighbor octant, that may actually be a MPI ghost octant.
- * In the legacy version of MeshGhostExchanger, the entire mirror block data are transfered by MPI
+ * In the legacy version of MeshGhostExchanger, the entire mirror block data are transferred by MPI
  * communications. In this class we compute precisely for each mirror octant the exact data subset
- * that need to be transfered for filling a DataArrayGhostedBlock with a given ghost shape.
+ * that need to be transferred for filling a DataArrayGhostedBlock with a given ghost shape.
  *
  * A mirror bit mask is itself an array containing one bit per cell per mirror octant
  * indicating if the cell data should be included in the MPI message sent to the neighbor MPI
@@ -203,8 +203,8 @@ make_neighbor_quadrant_ghost_box(key_t const &                            key,
  * A numerical scheme may required different ghost stencil pattern (and so different MPI
  * communication buffer sizes).
  *
- * For example, in the MUSCL-Hancock finite volume scheme, at the begining of a time step, we will
- * use 2 ghost cells all arround the block of cells, so that the second order scheme can applied in
+ * For example, in the MUSCL-Hancock finite volume scheme, at the beginning of a time step, we will
+ * use 2 ghost cells all around the block of cells, so that the second order scheme can applied in
  * all owned block; at the end of the time step, right before the update, Riemann fluxes at
  * non-conforming interface must be exchanged by MPI, but here we can use a stencil containing ghost
  * only along X-faces when update with X-fluxes, and the same for all other direction (Y and Z). The
@@ -274,7 +274,7 @@ private:
   void
   exchange_all_masks(AMRmesh<dim> const & amr_mesh);
 
-  //! This struct is only defined as way to protect some public API to be called inadvertedly
+  //! This struct is only defined as way to protect some public API to be called inadvertently
   //! this is the passkey idiom
 public:
   struct InternalToken
@@ -294,7 +294,7 @@ public:
     , m_storage_ghost("MirrorAndGhostBitMaskArray_storage_ghost", 0)
     , m_num_bit_mask(0)
     , m_mirror_bit_mask_configs("MirrorAndGhostBitMaskConfigs", 8)
-    , m_mirror_bit_mask_configs_host("MirrorAndGhostBitMaskConfigs_host", 8) {};
+    , m_mirror_bit_mask_configs_host("MirrorAndGhostBitMaskConfigs_host", 8){};
 
   //! destructor
   ~MirrorAndGhostBitMaskArray() = default;
@@ -405,8 +405,9 @@ public:
    * Return sub-array of bit mask values associated to mirrors of given MPI process.
    */
   auto
-  get_mirror_bit_mask(size_t bit_mask_id, AMRmesh<dim> const & amr_mesh, size_t iproc)
-    -> bit_mask_view_t
+  get_mirror_bit_mask(size_t               bit_mask_id,
+                      AMRmesh<dim> const & amr_mesh,
+                      size_t               iproc) -> bit_mask_view_t
   {
     const auto nmirrors = amr_mesh.local_num_mirrors(iproc);
     const auto mirror_proc_offset = amr_mesh.ghost()->mirror_proc_offsets[iproc];
@@ -449,8 +450,9 @@ public:
    * Return sub-array of bit mask values associated to ghost quadrants of given MPI process.
    */
   auto
-  get_ghost_bit_mask(size_t bit_mask_id, AMRmesh<dim> const & amr_mesh, size_t iproc)
-    -> bit_mask_view_t
+  get_ghost_bit_mask(size_t               bit_mask_id,
+                     AMRmesh<dim> const & amr_mesh,
+                     size_t               iproc) -> bit_mask_view_t
   {
     const auto nghosts = amr_mesh.local_num_ghosts(iproc);
     const auto ghost_proc_offset = amr_mesh.ghost()->proc_offsets[iproc];
