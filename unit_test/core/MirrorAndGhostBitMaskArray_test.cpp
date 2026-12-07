@@ -101,6 +101,8 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
   const auto mirror_quadrant_mpi_ranks = mirror_quadrant_utils_metadata.mirror_quadrant_mpi_ranks();
   const auto active_neighbors = mirror_quadrant_utils_metadata.active_neighbors();
 
+  const auto num_procs = par_env.size();
+
   // create a MirrorBitMaskConfig
   auto mirror_bit_mask_array = core::MirrorAndGhostBitMaskArray<dim, device_t>(par_env, config_map);
 
@@ -307,6 +309,23 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
         printf("mask id = %ld Num elements in mirror quadrants: %ld\n",
                mask_id,
                mirror_bit_mask_array.get_mirror_num_elements(mask_id));
+      }
+
+      // print number of elements in mirror quadrants per MPI process
+      for (size_t mask_id = 0; mask_id < mirror_bit_mask_array.num_bit_mask(); ++mask_id)
+      {
+        for (size_t i_proc = 0; i_proc < num_procs; ++i_proc)
+        {
+          // if (mirror_bit_mask_array.get_mirror_num_elements_per_mpi_proc(mask_id, i_proc))
+          {
+            printf(
+              "mask id = %ld Offset and Num elements in mirror quadrants: %6ld %6ld in proc %ld\n",
+              mask_id,
+              mirror_bit_mask_array.get_mirror_offset_elements_per_mpi_proc(mask_id, i_proc),
+              mirror_bit_mask_array.get_mirror_num_elements_per_mpi_proc(mask_id, i_proc),
+              i_proc);
+          }
+        }
       }
 
       // print number of elements in ghost quadrants

@@ -42,7 +42,8 @@ AMRManager<dim, device_t>::AMRManager(ParallelEnv const & par_env, ConfigMap con
                                         par_env,
                                         m_mesh,
                                         *m_mesh_map,
-                                        m_mirror_and_ghost_bit_mask_array)
+                                        m_mirror_and_ghost_bit_mask_array,
+                                        m_mirror_metadata)
   , m_mesh_partitioner(config_map, par_env)
 #endif // KALYPSSO_CORE_USE_MPI
   , m_profiling_mgr(par_env)

@@ -63,104 +63,126 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::allocated_size_in_bytes() const
 // =========================================================================
 template <size_t dim, typename T, typename device_t>
 void
-MeshGhostsExchangerMaskedData<dim, T, device_t>::pack_mirror_data(DataArrayBlock_t userdata_block)
+MeshGhostsExchangerMaskedData<dim, T, device_t>::pack_mirror_data(
+  DataArrayBlock_t const & userdata_block,
+  size_t                   mask_id)
 {
+  const auto mask_config = m_mirror_and_ghost_bit_mask_array.mask_config(mask_id);
+  const auto mask = m_mirror_and_ghost_bit_mask_array.get_mirror_bit_mask(mask_id);
+  const auto byte_offsets =
+    m_mirror_and_ghost_bit_mask_array.get_mirror_bit_mask_byte_offsets(mask_id);
 
-  // auto amr_hashmap = m_mesh_map.hashmap();
-  // auto num_mirror_quad = m_amr_mesh.local_num_mirrors();
+  const auto num_bytes = mask_config.size[core::BitMask::MIRROR];
+  const auto num_bytes_per_quadrant = mask_config.num_bytes_per_quadrant();
 
-  // // number of cells per block, and scalar values per cell
-  // const auto num_cells = userdata_block.num_cells();
-  // const auto bSizes = userdata_block.block_size();
-  // const auto num_vars = userdata_block.num_vars();
+  const auto mirror_global_indexes = m_mirror_metadata.mirror_global_indexes();
 
-  // [[maybe_unused]] auto local_num_quadrants = m_amr_mesh.local_num_quadrants();
+  const auto num_vars = static_cast<size_t>(userdata_block.num_vars());
 
-  // // make sure m_send buffer was allocated with the right size
-  // assertm(static_cast<size_t>(num_cells) * static_cast<size_t>(num_vars) *
-  //             static_cast<size_t>(num_mirror_quad) ==
-  //           m_send.extent(0),
-  //         "[MeshGhostsExchangerMaskedData::pack_mirror_data] send buffer has wrong size");
+  const auto send_buffer = m_send;
 
-  // auto mir_data = DataArrayBlockUnmanaged_t(m_send.data(), bSizes, num_vars, num_mirror_quad);
+  // compact copy userdata (mirror quadrant) into send buffer
+  Kokkos::parallel_for(
+    "pack_mirror_data - block data",
+    Kokkos::RangePolicy<exec_space>(0, num_bytes * num_vars),
+    KOKKOS_LAMBDA(const size_t & global_index) {
+      // global_index =  i_var + num_vars * bytes_index
+      const auto bytes_index = global_index / num_vars;
+      const auto i_var = global_index - num_vars * bytes_index;
 
-  // {
-  //   // traverse the list of mirror keys, and for each key try to find it in the hashmap
-  //   Kokkos::parallel_for(
-  //     "pack_mirror_data - block - cell center data",
-  //     Kokkos::RangePolicy<exec_space>(0, num_mirror_quad * num_cells),
-  //     KOKKOS_LAMBDA(const int64_t & global_index) {
-  //       const auto imirror = global_index / num_cells;
-  //       const auto icell = global_index - imirror * num_cells;
-  //       auto       key = mirror_keys_device(imirror);
+      const auto i_mirror = bytes_index / num_bytes_per_quadrant;
+      const auto i_byte = bytes_index - i_mirror * num_bytes_per_quadrant;
+      const auto i_cell = 8 * i_byte;
 
-  //       // find key index in map
-  //       auto key_index_map = amr_hashmap.find(key);
+      const auto i_oct = mirror_global_indexes(i_mirror);
 
-  //       // first check if key exists in the hashmap, if it exists, it means we found a matching
-  //       // owned mirror quadrant
-  //       if (amr_hashmap.valid_at(key_index_map))
-  //       {
-  //         auto userdata_index = amr_hashmap.value_at(key_index_map);
-  //         KOKKOS_ASSERT(
-  //           userdata_index < local_num_quadrants &&
-  //           "[MeshGhostsExchangerMaskedData::pack_mirror_data] index must correspond to a locally
-  //           " "owned quadrant.");
-  //         for (int32_t ivar = 0; ivar < num_vars; ++ivar)
-  //         {
-  //           mir_data(icell, ivar, imirror) = userdata_block(icell, ivar, userdata_index);
-  //         }
-  //       }
-  //     });
-  // }
-  // Kokkos::fence();
+      const auto byte_mask = mask(bytes_index);
+      if (byte_mask == 0)
+        return; // nothing to write
 
-} // pack_mirror_data - block (cell-center) version
+      size_t write_idx = num_vars * byte_offsets(bytes_index) + i_var;
+
+      for (int bit = 0; bit < 8; ++bit)
+      {
+        if (byte_mask & (1U << bit))
+        {
+          send_buffer(write_idx) = userdata_block(i_cell, i_var, i_oct);
+          write_idx += num_vars;
+        }
+      }
+    });
+
+  Kokkos::fence();
+
+} // pack_mirror_data - DataArrayBlock
 
 // =========================================================================
 // =========================================================================
 template <size_t dim, typename T, typename device_t>
 void
-MeshGhostsExchangerMaskedData<dim, T, device_t>::unpack_ghost_data(DataArrayBlock_t userdata_block)
+MeshGhostsExchangerMaskedData<dim, T, device_t>::unpack_ghost_data(
+  DataArrayBlock_t const & userdata_block,
+  size_t                   mask_id)
 {
-  // // get the number of owned quadrants in local MPI process
-  // const auto num_owned_quad = m_amr_mesh.local_num_quadrants();
 
-  // // get the number of ghost quadrants in local MPI process
-  // const auto num_ghost_quad = m_amr_mesh.local_num_ghosts();
+  const auto mask_config = m_mirror_and_ghost_bit_mask_array.mask_config(mask_id);
+  const auto mask = m_mirror_and_ghost_bit_mask_array.get_ghost_bit_mask(mask_id);
+  const auto byte_offsets =
+    m_mirror_and_ghost_bit_mask_array.get_ghost_bit_mask_byte_offsets(mask_id);
 
-  // // number of cells per block, and scalar values per cell
-  // const auto num_cells = userdata_block.num_cells();
-  // const auto bSizes = userdata_block.block_size();
-  // const auto num_vars = userdata_block.num_vars();
-  // const auto num_elts_per_quad = num_cells * num_vars;
+  const auto num_bytes = mask_config.size[core::BitMask::GHOST];
+  const auto num_bytes_per_quadrant = mask_config.num_bytes_per_quadrant();
 
-  // // make sure m_recv buffer was allocated with the right size
-  // assertm(static_cast<size_t>(num_ghost_quad) * static_cast<size_t>(num_vars) *
-  //             static_cast<size_t>(num_cells) ==
-  //           m_recv.extent(0),
-  //         "[MeshGhostsExchangerMaskedData::pack_mirror_data] receive buffer has wrong size");
+  // const auto ghost_global_indexes = m_mirror_metadata.mirror_global_indexes();
 
-  // auto recv_data = DataArrayBlockUnmanaged_t(m_recv.data(), bSizes, num_vars, num_ghost_quad);
+  const auto num_vars = static_cast<size_t>(userdata_block.num_vars());
 
-  // auto recv_range = std::pair<std::size_t, std::size_t>(
-  //   num_elts_per_quad * num_owned_quad, num_elts_per_quad * (num_owned_quad + num_ghost_quad));
-  // auto userdata_block_ghost = Kokkos::subview(userdata_block.logical_view(), recv_range);
+  const auto recv_buffer = m_recv;
+  const auto local_num_quadrants = static_cast<size_t>(m_amr_mesh.local_num_quadrants());
 
-  // Kokkos::deep_copy(userdata_block_ghost, recv_data.logical_view());
+  // compact copy userdata (mirror quadrant) into send buffer
+  Kokkos::parallel_for(
+    "unpack_ghost_data - block data",
+    Kokkos::RangePolicy<exec_space>(0, num_bytes * num_vars),
+    KOKKOS_LAMBDA(const size_t & global_index) {
+      // global_index =  i_var + num_vars * bytes_index
+      const auto bytes_index = global_index / num_vars;
+      const auto i_var = global_index - num_vars * bytes_index;
 
-  // Kokkos::fence();
+      const auto i_ghost = bytes_index / num_bytes_per_quadrant;
+      const auto i_byte = bytes_index - i_ghost * num_bytes_per_quadrant;
+      const auto i_cell = 8 * i_byte;
 
-} // unpack_ghost_data - cell-center block version
+      const auto i_oct = i_ghost + local_num_quadrants;
+
+      const auto byte_mask = mask(bytes_index);
+      if (byte_mask == 0)
+        return; // nothing to read
+
+      size_t read_idx = num_vars * byte_offsets(bytes_index) + i_var;
+
+      for (int bit = 0; bit < 8; ++bit)
+      {
+        if (byte_mask & (1U << bit))
+        {
+          userdata_block(i_cell, i_var, i_oct) = recv_buffer(read_idx);
+          read_idx += num_vars;
+        }
+      }
+    });
+
+  Kokkos::fence();
+
+} // unpack_ghost_data - DataArrayBlock
 
 // =========================================================================
 // =========================================================================
 template <size_t dim, typename T, typename device_t>
 void
-MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv()
+MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv(size_t num_vars, size_t mask_id)
 {
   // total number of MPI procs
-  auto num_procs = m_par_env.size();
+  const auto num_procs = m_par_env.size();
 
   // vector of MPI request for asynchronous send and receives
   std::vector<MPI_Request> requests;
@@ -174,16 +196,20 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv()
   //
   for (auto iproc = 0; iproc < num_procs; ++iproc)
   {
-    auto nghosts = m_amr_mesh.local_num_ghosts(iproc);
-    KALYPSSO_ASSERT(nghosts >= 0);
-    if (nghosts > 0)
+    const auto num_ghost_elements_in_proc =
+      m_mirror_and_ghost_bit_mask_array.get_ghost_num_elements_per_mpi_proc(
+        mask_id, static_cast<size_t>(iproc));
+    KALYPSSO_ASSERT(num_ghost_elements_in_proc >= 0);
+    if (num_ghost_elements_in_proc > 0)
     {
       num_requests_recv++;
     }
 
-    auto nmirrors = m_amr_mesh.local_num_mirrors(iproc);
-    KALYPSSO_ASSERT(nmirrors >= 0);
-    if (nmirrors > 0)
+    const auto num_mirror_elements_in_proc =
+      m_mirror_and_ghost_bit_mask_array.get_mirror_num_elements_per_mpi_proc(
+        mask_id, static_cast<size_t>(iproc));
+    KALYPSSO_ASSERT(num_mirror_elements_in_proc >= 0);
+    if (num_mirror_elements_in_proc > 0)
     {
       num_requests_send++;
     }
@@ -196,24 +222,27 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv()
   uint32_t num_recv = 0;
   for (auto iproc = 0; iproc < num_procs; ++iproc)
   {
-    // number of ghosts quadrants owned by remote MPI process iproc
-    auto nghosts = m_amr_mesh.local_num_ghosts(iproc);
-    KALYPSSO_ASSERT(nghosts >= 0);
+    const auto num_elements_in_proc =
+      m_mirror_and_ghost_bit_mask_array.get_ghost_num_elements_per_mpi_proc(
+        mask_id, static_cast<size_t>(iproc)) *
+      num_vars;
+    const auto offset_elements_in_proc =
+      m_mirror_and_ghost_bit_mask_array.get_ghost_offset_elements_per_mpi_proc(
+        mask_id, static_cast<size_t>(iproc)) *
+      num_vars;
 
-    // if nghosts = 0, it means MPI process don't actually own ghosts, we won't receive any data
-    // from MPI process iproc
+    // if num_elements_in_proc = 0, it means MPI process don't actually own ghosts, we won't receive
+    // any data from MPI process iproc
 
     // remote MPI process iproc actually owns interesting data, we want to receive those data
-    if (nghosts > 0)
+    if (num_elements_in_proc > 0)
     {
-      // auto recv_range = std::pair<std::size_t, std::size_t>(
-      //   static_cast<size_t>(m_amr_mesh.ghost()->proc_offsets[iproc]) * m_data_size_per_quad,
-      //   static_cast<size_t>((m_amr_mesh.ghost()->proc_offsets[iproc] + nghosts)) *
-      //     m_data_size_per_quad);
-      // auto recv_buff = Kokkos::subview(m_recv, recv_range);
+      auto recv_range = std::pair<std::size_t, std::size_t>(
+        offset_elements_in_proc, offset_elements_in_proc + num_elements_in_proc);
+      auto recv_buff = Kokkos::subview(m_recv, recv_range);
 
-      // requests[num_recv] =
-      //   m_par_env.comm().MPI_Irecv(recv_buff, iproc, KALYPSSO_COMM_GHOST_EXCHANGE_TAG);
+      requests[num_recv] =
+        m_par_env.comm().MPI_Irecv(recv_buff, iproc, KALYPSSO_COMM_GHOST_EXCHANGE_TAG);
 
       num_recv++;
     }
@@ -225,24 +254,26 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv()
   uint32_t num_send = 0;
   for (auto iproc = 0; iproc < num_procs; ++iproc)
   {
-    // number of mirror quadrants owned by current MPI process to be filled
-    auto nmirrors = m_amr_mesh.local_num_mirrors(iproc);
-    KALYPSSO_ASSERT(nmirrors >= 0);
+    const auto num_elements_in_proc =
+      m_mirror_and_ghost_bit_mask_array.get_mirror_num_elements_per_mpi_proc(
+        mask_id, static_cast<size_t>(iproc)) *
+      num_vars;
+    const auto offset_elements_in_proc =
+      m_mirror_and_ghost_bit_mask_array.get_mirror_offset_elements_per_mpi_proc(
+        mask_id, static_cast<size_t>(iproc)) *
+      num_vars;
 
-    // if nmirrors = 0, it means current MPI process don't need to send data to MPI process
-    // iproc
+    // if num_elements_in_proc = 0, it means current MPI process don't need to send data to MPI
+    // process iproc
 
-    if (nmirrors > 0)
+    if (num_elements_in_proc > 0)
     {
-      // auto send_range = std::pair<std::size_t, std::size_t>(
-      //   static_cast<size_t>(m_amr_mesh.ghost()->mirror_proc_offsets[iproc]) *
-      //   m_data_size_per_quad, static_cast<size_t>((m_amr_mesh.ghost()->mirror_proc_offsets[iproc]
-      //   + nmirrors)) *
-      //     m_data_size_per_quad);
-      // auto send_buff = Kokkos::subview(m_send, send_range);
+      auto send_range = std::pair<std::size_t, std::size_t>(
+        offset_elements_in_proc, offset_elements_in_proc + num_elements_in_proc);
+      auto send_buff = Kokkos::subview(m_send, send_range);
 
-      // requests[num_requests_recv + num_send] =
-      //   m_par_env.comm().MPI_Isend(send_buff, iproc, KALYPSSO_COMM_GHOST_EXCHANGE_TAG);
+      requests[num_requests_recv + num_send] =
+        m_par_env.comm().MPI_Isend(send_buff, iproc, KALYPSSO_COMM_GHOST_EXCHANGE_TAG);
 
       num_send++;
     }
@@ -264,13 +295,13 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::exchange(DataArrayBlock_t userd
 {
 
   // check if (re-)allocation needed
-  resize(userdata_block.num_vars(), mask_id);
+  resize(static_cast<size_t>(userdata_block.num_vars()), mask_id);
 
-  pack_mirror_data(userdata_block);
+  pack_mirror_data(userdata_block, mask_id);
 
-  do_mpi_send_recv();
+  do_mpi_send_recv(static_cast<size_t>(userdata_block.num_vars()), mask_id);
 
-  unpack_ghost_data(userdata_block);
+  unpack_ghost_data(userdata_block, mask_id);
 
 } // exchange
 
