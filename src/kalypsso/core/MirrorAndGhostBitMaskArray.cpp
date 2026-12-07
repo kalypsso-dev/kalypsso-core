@@ -512,8 +512,11 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
   // - recompute all offsets and sizes (and update configs on device)
   // - copy configuration on device
   // - resize storage (mirror and ghost)
-  reset(static_cast<size_t>(mesh_map.get_amr_mesh_info().local_num_mirrors()),
-        static_cast<size_t>(mesh_map.get_amr_mesh_info().local_num_ghosts()));
+  if (m_num_bit_mask > 0)
+  {
+    reset(static_cast<size_t>(mesh_map.get_amr_mesh_info().local_num_mirrors()),
+          static_cast<size_t>(mesh_map.get_amr_mesh_info().local_num_ghosts()));
+  }
 
   // 3. recompute mask pattern for all mirror quadrants
   for (size_t i_mask = 0; i_mask < m_num_bit_mask; ++i_mask)
