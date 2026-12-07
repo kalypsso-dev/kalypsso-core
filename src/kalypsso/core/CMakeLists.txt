@@ -247,7 +247,8 @@ if(KALYPSSO_CORE_USE_MPI)
   target_sources(
     kalypsso_core
     PRIVATE MaterialPresenceExchanger.cpp MaterialPresenceExchanger.h MeshGhostsExchanger.cpp
-            MeshGhostsExchanger.h MeshGhostsExchangerMultiVar.cpp MeshGhostsExchangerMultiVar.h)
+            MeshGhostsExchanger.h MeshGhostsExchangerMaskedData.cpp MeshGhostsExchangerMaskedData.h
+            MeshGhostsExchangerMultiVar.cpp MeshGhostsExchangerMultiVar.h)
 endif(KALYPSSO_CORE_USE_MPI)
 
 if(KALYPSSO_CORE_USE_CPPTRACE)

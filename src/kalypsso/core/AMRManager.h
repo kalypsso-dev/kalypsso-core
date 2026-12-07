@@ -22,6 +22,7 @@
 #  include <kalypsso/core/MirrorQuadrantUtilsMetadata.h>
 #  include <kalypsso/core/MirrorAndGhostBitMaskArray.h>
 #  include <kalypsso/core/MeshGhostsExchanger.h>
+#  include <kalypsso/core/MeshGhostsExchangerMaskedData.h>
 #  include <kalypsso/core/MeshPartitioner.h>
 #endif // KALYPSSO_CORE_USE_MPI
 
@@ -409,11 +410,11 @@ protected:
   //! mirror and ghost bit mask array
   MirrorAndGhostBitMaskArray<dim, device_t> m_mirror_and_ghost_bit_mask_array;
 
-  //! mesh ghost exchanger (for DataArrayBlock)
-  // MeshGhostsExchangerMaskedData<dim, real_t, device_t> m_mesh_ghosts_exchanger_mask_data;
-
   //! Mesh exchanger (for leaf data)
   MeshGhostsExchanger<dim, real_t, device_t> m_mesh_ghosts_exchanger;
+
+  //! mesh ghost exchanger (for DataArrayBlock)
+  MeshGhostsExchangerMaskedData<dim, real_t, device_t> m_mesh_ghosts_exchanger_masked_data;
 
   //! Mesh partitioner
   MeshPartitioner<dim, device_t> m_mesh_partitioner;
