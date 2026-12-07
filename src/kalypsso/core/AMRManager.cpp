@@ -14,6 +14,7 @@
 #include <kalypsso/core/UserDataRemapper.h>
 #include <kalypsso/core/ComputeRefineFlags.h>
 #include <kalypsso/core/config_utils.h>
+#include <kalypsso/core/brick_utils.h>
 
 namespace kalypsso
 {
@@ -25,10 +26,17 @@ namespace core
 // ================================================================================================
 template <size_t dim, typename device_t>
 AMRManager<dim, device_t>::AMRManager(ParallelEnv const & par_env, ConfigMap const & config_map)
-  : m_mesh(par_env, config_map)
+  : m_config_map(config_map)
+  , m_mesh(par_env, config_map)
   , m_mesh_map(std::make_shared<MeshMap<dim, device_t>>(config_map, par_env))
   , m_amr_context(0)
 #ifdef KALYPSSO_CORE_USE_MPI
+  , m_mirror_connectivity(par_env,
+                          *m_mesh_map,
+                          get_brick_sizes<dim>(config_map),
+                          get_brick_periodicity<dim>(config_map))
+  , m_mirror_metadata(par_env)
+  , m_mirror_and_ghost_bit_mask_array(par_env, config_map)
   , m_mesh_ghosts_exchanger(config_map, par_env, m_mesh, *m_mesh_map)
   , m_mesh_partitioner(config_map, par_env)
 #endif // KALYPSSO_CORE_USE_MPI
@@ -75,6 +83,7 @@ AMRManager<dim, device_t>::rebuild(bool reset_ghosts)
   m_mesh_map->update_amr_mesh_info(m_mesh.forest(), m_mesh.ghost());
   m_mesh_map->update_orchard_keys(m_mesh.forest(), m_mesh.ghost());
   m_mesh_map->update_conformal_status();
+  refresh_mirror_and_ghost_metadata();
 }
 
 // ================================================================================================
@@ -145,6 +154,55 @@ AMRManager<dim, device_t>::load_balancing_and_copy(
   load_balancing(solver_data, solver_data_aux);
   Kokkos::deep_copy(solver_data_aux.logical_view(), solver_data.logical_view());
 #endif // KALYPSSO_CORE_USE_MPI
+}
+
+// ================================================================================================
+// ================================================================================================
+template <size_t dim, typename device_t>
+void
+AMRManager<dim, device_t>::refresh_mirror_and_ghost_metadata()
+{
+#ifdef KALYPSSO_CORE_USE_MPI
+  KALYPSSO_PROFILING_REGION_HOST(m_profiling_mgr, AMR_CYCLE_REFRESH_MIRROR_AND_GHOST);
+
+  const auto orchard_keys_mirror = m_mesh_map->mirror_orchard_keys();
+
+  // update/refresh mirror quadrant neighborhood connectivity
+  NeighborConnectivity<dim, device_t>::refresh(m_mirror_connectivity, orchard_keys_mirror);
+
+  // update mirror metadata
+  m_mirror_metadata.update(*m_mesh_map, m_mesh, m_mirror_connectivity, m_config_map);
+
+  m_mirror_and_ghost_bit_mask_array.update_all_masks(
+    *m_mesh_map, m_mesh, m_mirror_metadata, m_mirror_connectivity);
+
+#endif
+}
+
+// ================================================================================================
+// ================================================================================================
+template <size_t dim, typename device_t>
+auto
+AMRManager<dim, device_t>::register_mirror_bit_mask(
+  block_size_t<dim> const &      block_sizes,
+  shift_t<dim> const &           shift,
+  block_size_t<dim> const &      cell_ghost_sizes,
+  MirrorAndGhostBitMaskArrayType mirror_bit_mask_type) -> size_t
+{
+  return m_mirror_and_ghost_bit_mask_array.register_mirror_bit_mask(
+    block_sizes, shift, cell_ghost_sizes, mirror_bit_mask_type);
+}
+
+// ================================================================================================
+// ================================================================================================
+template <size_t dim, typename device_t>
+auto
+AMRManager<dim, device_t>::register_mirror_bit_mask(
+  block_size_t<dim> const &              block_sizes,
+  MirrorAndGhostBitMaskArrayType const & mirror_bit_mask_type) -> size_t
+{
+  return m_mirror_and_ghost_bit_mask_array.register_mirror_bit_mask(block_sizes,
+                                                                    mirror_bit_mask_type);
 }
 
 // ================================================================================================

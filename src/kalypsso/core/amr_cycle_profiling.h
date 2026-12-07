@@ -46,7 +46,8 @@ BETTER_ENUM(AmrCycleProfilingZone, uint32_t,
     AMR_CYCLE_UPDATE,
     AMR_CYCLE_REBUILD,
     AMR_CYCLE_REMAP,
-    AMR_CYCLE_LOAD_BALANCING
+    AMR_CYCLE_LOAD_BALANCING,
+    AMR_CYCLE_REFRESH_MIRROR_AND_GHOST
 )
 // clang-format on
 
@@ -64,11 +65,12 @@ private:
     {
       // Kind of hacky names so that the names are aligned.
       // clang-format off
-      ADD_CASE(AMR_CYCLE,                         "Kalypsso::CORE::AMR_CYCLE                              ", Blue);
-      ADD_CASE(AMR_CYCLE_UPDATE,                  "Kalypsso::CORE::AMR_CYCLE::UPDATE                      ", Blue);
-      ADD_CASE(AMR_CYCLE_REBUILD,                 "Kalypsso::CORE::AMR_CYCLE::REBUILD                     ", Blue);
-      ADD_CASE(AMR_CYCLE_REMAP,                   "Kalypsso::CORE::AMR_CYCLE::REMAP                       ", Blue);
-      ADD_CASE(AMR_CYCLE_LOAD_BALANCING,          "Kalypsso::CORE::AMR_CYCLE::LOAD_BALANCING              ", Blue);
+      ADD_CASE(AMR_CYCLE,                          "Kalypsso::CORE::AMR_CYCLE                              ", Blue);
+      ADD_CASE(AMR_CYCLE_UPDATE,                   "Kalypsso::CORE::AMR_CYCLE::UPDATE                      ", Blue);
+      ADD_CASE(AMR_CYCLE_REBUILD,                  "Kalypsso::CORE::AMR_CYCLE::REBUILD                     ", Blue);
+      ADD_CASE(AMR_CYCLE_REMAP,                    "Kalypsso::CORE::AMR_CYCLE::REMAP                       ", Blue);
+      ADD_CASE(AMR_CYCLE_LOAD_BALANCING,           "Kalypsso::CORE::AMR_CYCLE::LOAD_BALANCING              ", Blue);
+      ADD_CASE(AMR_CYCLE_REFRESH_MIRROR_AND_GHOST, "Kalypsso::CORE::AMR_CYCLE::REFRESH_MIRROR_AND_GHOST    ", Blue);
       // clang-format on
       default:
         return { zone._to_string(), Color_t::Default() };
