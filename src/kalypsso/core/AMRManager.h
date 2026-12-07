@@ -18,6 +18,9 @@
 #include <kalypsso/core/HydroParams.h>
 
 #ifdef KALYPSSO_CORE_USE_MPI
+#  include <kalypsso/core/NeighborConnectivity.h>
+#  include <kalypsso/core/MirrorQuadrantUtilsMetadata.h>
+#  include <kalypsso/core/MirrorAndGhostBitMaskArray.h>
 #  include <kalypsso/core/MeshGhostsExchanger.h>
 #  include <kalypsso/core/MeshPartitioner.h>
 #endif // KALYPSSO_CORE_USE_MPI
@@ -344,6 +347,29 @@ public:
                           DataArrayBlock<dim, real_t, device_t> & solver_data_aux);
 
   /**
+   * Refresh multiple geometric information required for performing MPI mirror-ghost exchange.
+   *
+   * - refrensh mirror neighborhood connectivity
+   * - refresh mirror-specific metadata (list of active neighbors)
+   * - refresh mirror and ghost bit mask array
+   *
+   * \note this is genuinely specific to MPI run
+   */
+  void
+  refresh_mirror_and_ghost_metadata();
+
+  //! forward bit mask API, see MirrorAndGhostBitMaskArray<dim, device_t>::register_mirror_bit_mask
+  auto
+  register_mirror_bit_mask(block_size_t<dim> const &      block_sizes,
+                           shift_t<dim> const &           shift,
+                           block_size_t<dim> const &      cell_ghost_sizes,
+                           MirrorAndGhostBitMaskArrayType mirror_bit_mask_type) -> size_t;
+
+  //! forward bit mask API, see MirrorAndGhostBitMaskArray<dim, device_t>::register_mirror_bit_mask
+  auto
+  register_mirror_bit_mask(block_size_t<dim> const &              block_sizes,
+                           MirrorAndGhostBitMaskArrayType const & mirror_bit_mask_type) -> size_t;
+  /**
    * \brief Print timings.
    *
    * \param[in] total_time Total time (per-rank value) used to compute percentage; may be
@@ -360,6 +386,9 @@ protected:
   //! Kokkos execution space
   using ExecutionSpace = typename device_t::execution_space;
 
+  //! config map (input parameter)
+  const ConfigMap & m_config_map;
+
   //! AMR data
   AMRmesh<dim> m_mesh;
 
@@ -370,7 +399,20 @@ protected:
   AMRContext<dim, device_t> m_amr_context;
 
 #ifdef KALYPSSO_CORE_USE_MPI
-  //! Mesh exchanger
+  //! mirror connectivity
+  NeighborConnectivity<dim, device_t> m_mirror_connectivity;
+
+  //! mirror metadata (determine which mirror neighbor quadrants are involved in an MPI
+  //! communication)
+  MirrorQuadrantUtilsMetadata<dim, device_t> m_mirror_metadata;
+
+  //! mirror and ghost bit mask array
+  MirrorAndGhostBitMaskArray<dim, device_t> m_mirror_and_ghost_bit_mask_array;
+
+  //! mesh ghost exchanger (for DataArrayBlock)
+  // MeshGhostsExchangerMaskedData<dim, real_t, device_t> m_mesh_ghosts_exchanger_mask_data;
+
+  //! Mesh exchanger (for leaf data)
   MeshGhostsExchanger<dim, real_t, device_t> m_mesh_ghosts_exchanger;
 
   //! Mesh partitioner
