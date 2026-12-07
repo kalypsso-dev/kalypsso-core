@@ -520,14 +520,14 @@ public:
   auto
   get_mirror_bit_mask_byte_offsets(size_t mask_id) -> bit_mask_offsets_view_t
   {
-    KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
+    KOKKOS_ASSERT((mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
-    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR] <
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::MIRROR] <
                     m_storage_mirror.size() &&
                   "Invalid storage size (mirror)");
 
-    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR] +
-                      m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::MIRROR] <=
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::MIRROR] +
+                      m_mirror_bit_mask_configs_host(mask_id).size[BitMask::MIRROR] <=
                     m_storage_mirror.size() &&
                   "Invalid storage size (mirror)");
 
@@ -546,14 +546,14 @@ public:
   auto
   get_ghost_bit_mask_byte_offsets(size_t mask_id) -> bit_mask_offsets_view_t
   {
-    KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
+    KOKKOS_ASSERT((mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
-    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST] <
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::GHOST] <
                     m_storage_ghost.size() &&
                   "Invalid storage size (ghost)");
 
-    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST] +
-                      m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::GHOST] <=
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::GHOST] +
+                      m_mirror_bit_mask_configs_host(mask_id).size[BitMask::GHOST] <=
                     m_storage_ghost.size() &&
                   "Invalid storage size (ghost)");
 
