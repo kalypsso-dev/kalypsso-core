@@ -286,19 +286,38 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
       // print offsets
       for (size_t mask_id = 0; mask_id < mirror_bit_mask_array.num_bit_mask(); ++mask_id)
       {
-        const auto bit_mask_offsets = mirror_bit_mask_array.get_mirror_bit_mask_offsets(mask_id);
+        const auto bit_mask_bytes_offsets =
+          mirror_bit_mask_array.get_mirror_bit_mask_byte_offsets(mask_id);
         const auto begin = mirror_bit_mask_array.mask_config(mask_id).offset[core::BitMask::MIRROR];
         const auto end =
           begin + mirror_bit_mask_array.mask_config(mask_id).size[core::BitMask::MIRROR];
         printf("mask_id=%ld bit_mask_offset begin=%ld end=%ld\n", mask_id, begin, end);
-        for (size_t i = 0; i < bit_mask_offsets.extent(0); ++i)
+        for (size_t i = 0; i < bit_mask_bytes_offsets.extent(0); ++i)
         {
-          printf(
-            "mask_id=%d offset(%ld)=%ld\n", mask_id, i, bit_mask_offsets(i) - bit_mask_offsets(0));
+          printf("mask_id=%ld offset(%ld)=%ld\n",
+                 mask_id,
+                 i,
+                 bit_mask_bytes_offsets(i) - bit_mask_bytes_offsets(0));
         }
       }
 
-    } // rank == 0
+      // print number of elements in mirror quadrants
+      for (size_t mask_id = 0; mask_id < mirror_bit_mask_array.num_bit_mask(); ++mask_id)
+      {
+        printf("mask id = %ld Num elements in mirror quadrants: %ld\n",
+               mask_id,
+               mirror_bit_mask_array.get_mirror_num_elements(mask_id));
+      }
+
+      // print number of elements in ghost quadrants
+      for (size_t mask_id = 0; mask_id < mirror_bit_mask_array.num_bit_mask(); ++mask_id)
+      {
+        printf("mask id = %ld Num elements in ghost quadrants: %ld\n",
+               mask_id,
+               mirror_bit_mask_array.get_ghost_num_elements(mask_id));
+      }
+
+    } // if rank == 0
   } // dim ==2
   else if constexpr (dim == 3)
   {
@@ -457,7 +476,24 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
           printf("\n");
         } // for k
       } // for ighost
-    }
+
+      // print number of elements in mirror quadrants
+      for (size_t mask_id = 0; mask_id < mirror_bit_mask_array.num_bit_mask(); ++mask_id)
+      {
+        printf("mask id = %ld Num elements in mirror quadrants: %ld\n",
+               mask_id,
+               mirror_bit_mask_array.get_mirror_num_elements(mask_id));
+      }
+
+      // print number of elements in ghost quadrants
+      for (size_t mask_id = 0; mask_id < mirror_bit_mask_array.num_bit_mask(); ++mask_id)
+      {
+        printf("mask id = %ld Num elements in ghost quadrants: %ld\n",
+               mask_id,
+               mirror_bit_mask_array.get_ghost_num_elements(mask_id));
+      }
+
+    } // if rank == 0
   } // dim == 3
 
 } // run_test
