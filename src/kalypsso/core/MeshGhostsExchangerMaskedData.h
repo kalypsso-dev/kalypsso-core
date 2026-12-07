@@ -18,6 +18,7 @@
 #include <kalypsso/core/AMRmesh.h>
 #include <kalypsso/core/MeshMap.h> // for orchard_key_view_t and amr_map_t
 #include <kalypsso/core/orchard_key_base.h>
+#include <kalypsso/core/MirrorAndGhostBitMaskArray.h>
 
 #include <kalypsso/utils/p4est/p4est_wrapper.h>
 #include <kalypsso/core/kalypsso_comm_config.h>
@@ -73,17 +74,19 @@ public:
   // =========================================================================
   // =========================================================================
   //! constructor
-  MeshGhostsExchangerMaskedData(const ConfigMap &        config_map,
-                                const ParallelEnv &      par_env,
-                                AMRmesh<dim> &           amr_mesh,
-                                MeshMap<dim, device_t> & mesh_map)
+  MeshGhostsExchangerMaskedData(
+    const ConfigMap &                                 config_map,
+    const ParallelEnv &                               par_env,
+    AMRmesh<dim> &                                    amr_mesh,
+    MeshMap<dim, device_t> &                          mesh_map,
+    core::MirrorAndGhostBitMaskArray<dim, device_t> & mirror_and_ghost_bit_mask_array)
     : m_config_map(config_map)
     , m_par_env(par_env)
     , m_amr_mesh(amr_mesh)
     , m_mesh_map(mesh_map)
-    , m_send(nullptr, 0)
-    , m_recv(nullptr, 0)
-    , m_storage("MeshGhostsExchangerMaskedData::storage", 0)
+    , m_send("MeshGhostsExchangerMaskedData - send buffer", 0)
+    , m_recv("MeshGhostsExchangerMaskedData - recv buffer", 0)
+    , m_mirror_and_ghost_bit_mask_array(mirror_and_ghost_bit_mask_array)
   {}
 
   // =========================================================================
@@ -171,14 +174,14 @@ protected:
   //! a MeshMap object so that we can extract the orchard keys as a kokkos view or unordered map
   MeshMap<dim, device_t> & m_mesh_map;
 
-  //! send buffers (subview of m_storage)
-  comm_buffer_unmanaged_t m_send;
+  //! storage buffer for send message
+  comm_buffer_t m_send;
 
-  //! recv buffers (subview of m_storage)
-  comm_buffer_unmanaged_t m_recv;
+  //! storage buffer for recv message
+  comm_buffer_t m_recv;
 
-  //! storage buffer where send/recv message will be stored
-  comm_buffer_t m_storage;
+  //! mirror and ghost bit mask array
+  core::MirrorAndGhostBitMaskArray<dim, device_t> m_mirror_and_ghost_bit_mask_array;
 
 }; // class MeshGhostsExchangerMaskedData
 

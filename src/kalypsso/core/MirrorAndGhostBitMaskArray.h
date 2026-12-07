@@ -260,6 +260,20 @@ private:
   //! host mirror of the bit mask configs
   DataArray<MirrorAndGhostBitMaskConfig<dim>, kalypsso::HostDevice> m_mirror_bit_mask_configs_host;
 
+  //! array of accumulated number of elements mask by mask. Use to derive the amount of memory to
+  //! allocate when exchanging MPI user data (send operation).
+  DataArray<size_t, device_t> m_num_elements_mirror;
+
+  //! same as m_num_elements_mirror but on host
+  DataArray<size_t, HostDevice> m_num_elements_mirror_host;
+
+  //! array of number of elements mask by mask. Use to derive the amount of memory to
+  //! allocate when exchanging MPI user data (receive operation).
+  DataArray<size_t, device_t> m_num_elements_ghost;
+
+  //! same as m_num_elements_ghost but on host
+  DataArray<size_t, device_t> m_num_elements_ghost_host;
+
   /**
    * Reset configuration and memory.
    *
@@ -305,7 +319,11 @@ public:
     , m_storage_ghost_byte_offsets("MirrorAndGhostBitMaskArray_storage_ghost_byte_offsets", 0)
     , m_num_bit_mask(0)
     , m_mirror_bit_mask_configs("MirrorAndGhostBitMaskConfigs", 8)
-    , m_mirror_bit_mask_configs_host("MirrorAndGhostBitMaskConfigs_host", 8) {};
+    , m_mirror_bit_mask_configs_host("MirrorAndGhostBitMaskConfigs_host", 8)
+    , m_num_elements_mirror("num_elements_mirror", 0)
+    , m_num_elements_mirror_host("num_elements_mirror_host", 0)
+    , m_num_elements_ghost("num_elements_ghost", 0)
+    , m_num_elements_ghost_host("num_elements_ghost_host", 0) {};
 
   //! destructor
   ~MirrorAndGhostBitMaskArray() = default;
@@ -494,12 +512,13 @@ public:
   }
 
   /**
-   * Return a valid bit mask array for mirror quadrants (unmanaged kokkos view on device)
+   * Return array of byte offsets for mirror quadrants associated to a given mask id (unmanaged
+   * kokkos view on device)
    *
-   * \param[in] mirror_bit_mask_id identifies the bit mask array to update
+   * \param[in] mask_id identifies a bit mask array
    */
   auto
-  get_mirror_bit_mask_offsets(size_t bit_mask_id) -> bit_mask_offsets_view_t
+  get_mirror_bit_mask_byte_offsets(size_t mask_id) -> bit_mask_offsets_view_t
   {
     KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
@@ -514,8 +533,53 @@ public:
 
     return bit_mask_offsets_view_t(
       m_storage_mirror_byte_offsets.data() +
-        m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR],
-      m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::MIRROR]);
+        m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::MIRROR],
+      m_mirror_bit_mask_configs_host(mask_id).size[BitMask::MIRROR]);
+  }
+
+  /**
+   * Return array of byte offsets for ghost quadrants associated to a given mask id (unmanaged
+   * kokkos view on device)
+   *
+   * \param[in] mask_id identifies a bit mask array
+   */
+  auto
+  get_ghost_bit_mask_byte_offsets(size_t mask_id) -> bit_mask_offsets_view_t
+  {
+    KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
+
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST] <
+                    m_storage_ghost.size() &&
+                  "Invalid storage size (ghost)");
+
+    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST] +
+                      m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::GHOST] <=
+                    m_storage_ghost.size() &&
+                  "Invalid storage size (ghost)");
+
+    return bit_mask_offsets_view_t(m_storage_ghost_byte_offsets.data() +
+                                     m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::GHOST],
+                                   m_mirror_bit_mask_configs_host(mask_id).size[BitMask::GHOST]);
+  }
+
+  /**
+   * Get total number of elements (cells or face fluxes) aggregated over all mirror quadrants for a
+   * given mask
+   */
+  auto
+  get_mirror_num_elements(size_t mask_id) -> size_t
+  {
+    return m_num_elements_mirror_host(mask_id);
+  }
+
+  /**
+   * Get total number of elements (cells or face fluxes) aggregated over all ghost quadrants for a
+   * given mask
+   */
+  auto
+  get_ghost_num_elements(size_t mask_id) -> size_t
+  {
+    return m_num_elements_ghost_host(mask_id);
   }
 
 }; // class MirrorAndGhostBitMaskArray

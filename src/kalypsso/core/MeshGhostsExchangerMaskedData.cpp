@@ -18,35 +18,35 @@ template <size_t dim, typename T, typename device_t>
 void
 MeshGhostsExchangerMaskedData<dim, T, device_t>::resize(size_t num_var_per_cell, size_t mask_id)
 {
-  // const auto current_capacity = m_storage.size();
-  // const auto num_blocks = static_cast<size_t>(m_amr_mesh.local_num_mirrors()) +
-  //                         static_cast<size_t>(m_amr_mesh.local_num_ghosts());
-  // const auto requested_capacity = data_size_per_quad * num_blocks;
+  // send - mirror
+  {
+    const auto current_capacity = m_send.size();
+    const auto requested_capacity =
+      m_mirror_and_ghost_bit_mask_array.get_mirror_num_elements(mask_id) * num_var_per_cell;
+    if (requested_capacity > current_capacity)
+    {
+      // enlarge capacity by factor capacity_growth_rate
+      size_t new_storage_capacity =
+        DataArrayUtils::allocated_capacity(static_cast<size_t>(requested_capacity));
 
-  // if (requested_capacity > current_capacity)
-  // {
-  //   // enlarge capacity by factor capacity_growth_rate
-  //   size_t new_storage_capacity =
-  //     DataArrayUtils::allocated_capacity(static_cast<size_t>(requested_capacity));
+      Kokkos::resize(Kokkos::view_alloc(Kokkos::WithoutInitializing), m_send, new_storage_capacity);
+    }
+  }
 
-  //   Kokkos::resize(
-  //     Kokkos::view_alloc(Kokkos::WithoutInitializing), m_storage, new_storage_capacity);
-  // }
+  // receive - ghost
+  {
+    const auto current_capacity = m_recv.size();
+    const auto requested_capacity =
+      m_mirror_and_ghost_bit_mask_array.get_ghost_num_elements(mask_id) * num_var_per_cell;
+    if (requested_capacity > current_capacity)
+    {
+      // enlarge capacity by factor capacity_growth_rate
+      size_t new_storage_capacity =
+        DataArrayUtils::allocated_capacity(static_cast<size_t>(requested_capacity));
 
-  // const auto offset = data_size_per_quad * static_cast<size_t>(m_amr_mesh.local_num_mirrors());
-  // // clang-format off
-  // m_send =
-  //   comm_buffer_unmanaged_t(m_storage.data(),
-  //                           data_size_per_quad *
-  //                           static_cast<size_t>(m_amr_mesh.local_num_mirrors()));
-  // m_recv =
-  //   comm_buffer_unmanaged_t(m_storage.data() + offset,
-  //                           data_size_per_quad *
-  //                           static_cast<size_t>(m_amr_mesh.local_num_ghosts()));
-  // // clang-format on
-
-  // // This is essentially what the value is
-  // m_data_size_per_quad = data_size_per_quad;
+      Kokkos::resize(Kokkos::view_alloc(Kokkos::WithoutInitializing), m_recv, new_storage_capacity);
+    }
+  }
 
 } // resize
 
@@ -56,7 +56,7 @@ template <size_t dim, typename T, typename device_t>
 auto
 MeshGhostsExchangerMaskedData<dim, T, device_t>::allocated_size_in_bytes() const -> size_t
 {
-  return m_storage.size() * sizeof(T);
+  return (m_send.size() * sizeof(T) + m_recv.size() * sizeof(T));
 }
 
 // =========================================================================

@@ -5,6 +5,7 @@
 /**
  * \file MirrorAndGhostBitMaskArray.cpp
  */
+#include <Kokkos_UnorderedMap.hpp>
 #include <kalypsso/core/MirrorAndGhostBitMaskArray.h>
 
 #include <kalypsso/core/orchard_key.h>
@@ -401,9 +402,12 @@ MirrorAndGhostBitMaskArray<dim, device_t>::reset(size_t num_mirrors, size_t num_
   //
   // update offsets and sizes (on host) - mirror quadrants
   //
-  m_mirror_bit_mask_configs_host(0).offset[BitMask::MIRROR] = 0;
-  m_mirror_bit_mask_configs_host(0).size[BitMask::MIRROR] =
-    m_mirror_bit_mask_configs_host(0).bit_mask_size_in_bytes(num_mirrors);
+  if (m_num_bit_mask > 0)
+  {
+    m_mirror_bit_mask_configs_host(0).offset[BitMask::MIRROR] = 0;
+    m_mirror_bit_mask_configs_host(0).size[BitMask::MIRROR] =
+      m_mirror_bit_mask_configs_host(0).bit_mask_size_in_bytes(num_mirrors);
+  }
 
   for (size_t i_mask = 1; i_mask < m_num_bit_mask; ++i_mask)
   {
@@ -529,6 +533,46 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
 
   // 5. compute mask byte offsets that will be used to pack/unpack MPI message with user data
   update_mask_byte_offsets(InternalToken{});
+
+  // 6. update number of elements per mask
+  m_num_elements_mirror.resize(m_num_bit_mask);
+  m_num_elements_ghost.resize(m_num_bit_mask);
+  m_num_elements_mirror_host.resize(m_num_bit_mask);
+  m_num_elements_ghost_host.resize(m_num_bit_mask);
+
+  {
+    const auto num_elements_mirror = m_num_elements_mirror;
+    const auto num_elements_ghost = m_num_elements_ghost;
+    const auto num_mask = m_num_bit_mask;
+    const auto mirror_bit_mask_configs = m_mirror_bit_mask_configs;
+    const auto storage_mirror_byte_offsets = m_storage_mirror_byte_offsets;
+    const auto storage_ghost_byte_offsets = m_storage_ghost_byte_offsets;
+
+    Kokkos::parallel_for(
+      "Refresh num elements in mirrror and ghost",
+      Kokkos::RangePolicy<exec_space>(0, 1),
+      KOKKOS_LAMBDA(const int) {
+        for (size_t mask_id = 0; mask_id < num_mask; ++mask_id)
+        {
+          const auto offset = mirror_bit_mask_configs(mask_id).offset[BitMask::MIRROR];
+          const auto size = mirror_bit_mask_configs(mask_id).size[BitMask::MIRROR];
+          num_elements_mirror(mask_id) =
+            storage_mirror_byte_offsets(offset + size) - storage_mirror_byte_offsets(offset);
+        }
+        for (size_t mask_id = 0; mask_id < num_mask; ++mask_id)
+        {
+          const auto offset = mirror_bit_mask_configs(mask_id).offset[BitMask::GHOST];
+          const auto size = mirror_bit_mask_configs(mask_id).size[BitMask::GHOST];
+          num_elements_ghost(mask_id) =
+            storage_ghost_byte_offsets(offset + size) - storage_ghost_byte_offsets(offset);
+        }
+      });
+
+    Kokkos::deep_copy(m_num_elements_mirror_host.logical_view(),
+                      m_num_elements_mirror.logical_view());
+    Kokkos::deep_copy(m_num_elements_ghost_host.logical_view(),
+                      m_num_elements_ghost.logical_view());
+  }
 
 } // MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks
 
