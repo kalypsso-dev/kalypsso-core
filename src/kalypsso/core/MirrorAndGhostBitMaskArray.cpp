@@ -574,6 +574,72 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
                       m_num_elements_ghost.logical_view());
   }
 
+  // 7. update number of elements per mask per MPI proc
+  const auto num_procs = static_cast<size_t>(m_par_env.size());
+  m_num_elements_mirror_per_mpi_proc.resize(m_num_bit_mask * num_procs);
+  m_num_elements_ghost_per_mpi_proc.resize(m_num_bit_mask * num_procs);
+  m_num_elements_mirror_per_mpi_proc_host.resize(m_num_bit_mask * num_procs);
+  m_num_elements_ghost_per_mpi_proc_host.resize(m_num_bit_mask * num_procs);
+
+  m_offset_elements_mirror_per_mpi_proc.resize(m_num_bit_mask * num_procs);
+  m_offset_elements_ghost_per_mpi_proc.resize(m_num_bit_mask * num_procs);
+  m_offset_elements_mirror_per_mpi_proc_host.resize(m_num_bit_mask * num_procs);
+  m_offset_elements_ghost_per_mpi_proc_host.resize(m_num_bit_mask * num_procs);
+
+  {
+    const auto num_elements_mirror_per_mpi_proc = m_num_elements_mirror_per_mpi_proc;
+    const auto offset_elements_mirror_per_mpi_proc = m_offset_elements_mirror_per_mpi_proc;
+    const auto num_elements_ghost_per_mpi_proc = m_num_elements_ghost_per_mpi_proc;
+    const auto offset_elements_ghost_per_mpi_proc = m_offset_elements_ghost_per_mpi_proc;
+    const auto num_mask = m_num_bit_mask;
+    const auto mirror_bit_mask_configs = m_mirror_bit_mask_configs;
+    const auto storage_mirror_byte_offsets = m_storage_mirror_byte_offsets;
+    const auto storage_ghost_byte_offsets = m_storage_ghost_byte_offsets;
+
+    const auto mirror_proc_offsets = mirror_quad_metadata.mirror_proc_offsets();
+    const auto ghost_proc_offsets = mirror_quad_metadata.ghost_proc_offsets();
+
+    Kokkos::parallel_for(
+      "Refresh num elements in mirror and ghost per MPI process",
+      Kokkos::RangePolicy<exec_space>(0, num_procs),
+      KOKKOS_LAMBDA(const size_t i_proc) {
+        for (size_t mask_id = 0; mask_id < num_mask; ++mask_id)
+        {
+          const auto offset0 = mirror_bit_mask_configs(mask_id).offset[BitMask::MIRROR];
+          const auto offset = offset0 + mirror_proc_offsets(i_proc) *
+                                          mirror_bit_mask_configs(mask_id).num_bytes_per_quadrant();
+          const auto size = (mirror_proc_offsets(i_proc + 1) - mirror_proc_offsets(i_proc)) *
+                            mirror_bit_mask_configs(mask_id).num_bytes_per_quadrant();
+          num_elements_mirror_per_mpi_proc(i_proc + num_procs * mask_id) =
+            storage_mirror_byte_offsets(offset + size) - storage_mirror_byte_offsets(offset);
+          offset_elements_mirror_per_mpi_proc(i_proc + num_procs * mask_id) =
+            storage_mirror_byte_offsets(offset) - storage_mirror_byte_offsets(offset0);
+        }
+        for (size_t mask_id = 0; mask_id < num_mask; ++mask_id)
+        {
+          const auto offset0 = mirror_bit_mask_configs(mask_id).offset[BitMask::GHOST];
+          const auto offset = offset0 + ghost_proc_offsets(i_proc) *
+                                          mirror_bit_mask_configs(mask_id).num_bytes_per_quadrant();
+          const auto size = (ghost_proc_offsets(i_proc + 1) - ghost_proc_offsets(i_proc)) *
+                            mirror_bit_mask_configs(mask_id).num_bytes_per_quadrant();
+          num_elements_ghost_per_mpi_proc(i_proc + num_procs * mask_id) =
+            storage_ghost_byte_offsets(offset + size) - storage_ghost_byte_offsets(offset);
+          offset_elements_ghost_per_mpi_proc(i_proc + num_procs * mask_id) =
+            storage_ghost_byte_offsets(offset) - storage_ghost_byte_offsets(offset0);
+        }
+      });
+
+    Kokkos::deep_copy(m_num_elements_mirror_per_mpi_proc_host.logical_view(),
+                      num_elements_mirror_per_mpi_proc.logical_view());
+    Kokkos::deep_copy(m_num_elements_ghost_per_mpi_proc_host.logical_view(),
+                      num_elements_ghost_per_mpi_proc.logical_view());
+
+    Kokkos::deep_copy(m_offset_elements_mirror_per_mpi_proc_host.logical_view(),
+                      offset_elements_mirror_per_mpi_proc.logical_view());
+    Kokkos::deep_copy(m_offset_elements_ghost_per_mpi_proc_host.logical_view(),
+                      offset_elements_ghost_per_mpi_proc.logical_view());
+  }
+
 } // MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks
 
 // ====================================================================
