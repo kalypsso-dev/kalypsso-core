@@ -604,7 +604,7 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_mask_byte_offsets(InternalToke
   size_t total_mirror_elements = 0;
   Kokkos::parallel_scan(
     "ComputeOffsets on mirror",
-    total_size[BitMask::MIRROR],
+    Kokkos::RangePolicy<exec_space>(0, total_size[BitMask::MIRROR]),
     KOKKOS_LAMBDA(const size_t i, size_t & update, const bool final) {
       // Kokkos::popcount count the number of bits equal to 1
       size_t count = static_cast<size_t>(Kokkos::popcount(storage_mirror(i)));
@@ -625,7 +625,7 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_mask_byte_offsets(InternalToke
   size_t total_ghost_elements = 0;
   Kokkos::parallel_scan(
     "ComputeOffsets on ghost",
-    total_size[BitMask::GHOST],
+    Kokkos::RangePolicy<exec_space>(0, total_size[BitMask::GHOST]),
     KOKKOS_LAMBDA(const size_t i, size_t & update, const bool final) {
       // Kokkos::popcount count the number of bits equal to 1
       size_t count = static_cast<size_t>(Kokkos::popcount(storage_ghost(i)));
