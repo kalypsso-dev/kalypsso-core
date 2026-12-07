@@ -38,7 +38,7 @@ NeighborConnectivity<dim, device_t>::refresh(NeighborConnectivity &     neighbor
   // refresh global offsets doing an exclusive scan
   Kokkos::parallel_scan(
     "Compute global offsets",
-    num_quadrants,
+    Kokkos::RangePolicy<exec_space>(0, num_quadrants),
     KOKKOS_LAMBDA(const size_t i, global_offsets_t & update, const bool final) {
       const auto value = neighbor_count_view(i);
       if (final)
