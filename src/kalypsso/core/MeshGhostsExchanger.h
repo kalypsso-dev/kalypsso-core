@@ -61,12 +61,6 @@ class MeshGhostsExchanger
 public:
   using exec_space = typename device_t::execution_space;
 
-  //! type alias to access p4est C API (2D or 3D)
-  using p4est_t = typename p4est::Wrapper<dim>;
-
-  using forest_t = typename p4est_t::forest_t;
-  using ghost_t = typename p4est_t::ghost_t;
-
   using DataArrayLeafAoS_t = DataArrayLeafAoS<T, device_t>;
 
   using DataArrayLeaf_t = DataArrayLeaf<T, device_t>;
@@ -81,9 +75,6 @@ public:
   using FaceDataArrayBlock_t = FaceDataArrayBlock<dim, T, device_t>;
   using FaceFlatArray_t = typename FaceDataArrayBlock_t::FaceFlatArray_t;
   using FaceFlatArrayUnmanaged_t = typename FaceDataArrayBlock_t::FaceFlatArrayUnmanaged_t;
-
-  using MaterialPresenceView_t = MaterialPresenceView<device_t>;
-  using DataArrayBlockMultiVar_t = DataArrayBlockMultiVar<dim, T, device_t>;
 
   using comm_buffer_t = Kokkos::View<T *, device_t>;
   using comm_buffer_unmanaged_t =
@@ -140,7 +131,7 @@ public:
   //!
   //! \param[in] userdata is supposed to be of size (forest->local_num_quadrants +
   //!            ghost->ghosts>elem_count)
-  //! \param[in] array or orchard keys of mirror quadrant
+  //! \param[in] array of orchard keys of mirror quadrant
   //!
   //! IMPORTANT NOTE: remember that orchard keys in mirror array are sorted first by MPI processor
   //! to send to and secondly by Morton order.
@@ -158,12 +149,9 @@ public:
   //! implementation use array of orchard key (mirror quads) to address userdata and copy data into
   //! send buffer.
   //!
-  //! \param[in] userdata is supposed to be of size (forest->local_num_quadrants +
+  //! \param[in] userdata_block is supposed to be of size (forest->local_num_quadrants +
   //!            ghost->ghosts>elem_count)
   //! \param[in] array or orchard keys of mirror quadrant
-  //! \param[in] amr_hashmap is an unordered map (key=orchard_key, value=index) of all local
-  //! quadrants (owned+ghosts), and please remember that mirror quadrants are locally owned
-  //! quadrants)
   //!
   //! IMPORTANT NOTE: remember that orchard keys in mirror array are sorted first by MPI processor
   //! to send to and secondly by Morton order.
@@ -181,12 +169,9 @@ public:
   //! implementation use array of orchard key (mirror quads) to address userdata and copy data into
   //! send buffer.
   //!
-  //! \param[in] userdata is supposed to be of size (forest->local_num_quadrants +
+  //! \param[in] face_userdata is supposed to be of size (forest->local_num_quadrants +
   //!            ghost->ghosts>elem_count)
-  //! \param[in] array or orchard keys of mirror quadrant
-  //! \param[in] amr_hashmap is an unordered map (key=orchard_key, value=index) of all local
-  //! quadrants (owned+ghosts), and please remember that mirror quadrants are locally owned
-  //! quadrants)
+  //! \param[in] array of orchard keys of mirror quadrant
   //!
   //! IMPORTANT NOTE: remember that orchard keys in mirror array are sorted first by MPI processor
   //! to send to and secondly by Morton order.
@@ -204,7 +189,7 @@ public:
   //! we will fill all ghost quadrant data, i.e. from index forest->local_num_quad
   //! to index forest->local_num_quadrants + ghost->ghosts>elem_count
   //!
-  //! \param[in] userdata is supposed to be of size (forest->local_num_quadrants +
+  //! \param[in] userdata_leaf is supposed to be of size (forest->local_num_quadrants +
   //!            ghost->ghosts->elem_count)
   //!
   void
@@ -217,7 +202,7 @@ public:
   //! we will fill all ghost quadrant data, i.e. from index forest->local_num_quad
   //! to index forest->local_num_quadrants + ghost->ghosts>elem_count
   //!
-  //! \param[in] userdata is supposed to be of size (forest->local_num_quadrants +
+  //! \param[in] userdata_block is supposed to be of size (forest->local_num_quadrants +
   //!            ghost->ghosts->elem_count)
   //!
   void
@@ -230,7 +215,7 @@ public:
   //! we will fill all ghost quadrant data, i.e. from index forest->local_num_quad
   //! to index forest->local_num_quadrants + ghost->ghosts>elem_count
   //!
-  //! \param[in] userdata is supposed to be of size (forest->local_num_quadrants +
+  //! \param[in] face_userdata is supposed to be of size (forest->local_num_quadrants +
   //!            ghost->ghosts->elem_count)
   //!
   void
@@ -261,10 +246,6 @@ public:
   //!
   //! \param[in] userdata_leaf is a uaerdata array (at leaf, i.e. one value per leaf octant); must
   //!            be sized upon the total number of octant in current MPI process (owned + ghost)
-  //! \param[in] amr_hashmap_device is a device Kokkos::UnorderedMap of keys,value where value is
-  //!            the memory index to find userdata corresponding to a given key
-  //! \param[in] do_allocate is a boolean to tell if we want to allocate internal communication
-  //!            buffers (can be set to false, if you know that re-allocation is not needed)
   void
   exchange(DataArrayLeaf_t userdata_leaf);
 
@@ -274,10 +255,6 @@ public:
   //!
   //! \param[in] userdata_block is a userdata block array (i.e. one value per cell); must
   //!            be sized upon the total number of octant in current MPI process (owned + ghost)
-  //! \param[in] amr_hashmap_device is a device Kokkos::UnorderedMap of keys,value where value is
-  //!            the memory index to find userdata corresponding to a given key
-  //! \param[in] do_allocate is a boolean to tell if we want to allocate internal communication
-  //!            buffers (can be set to false, if you know that re-allocation is not needed)
   void
   exchange(DataArrayBlock_t userdata_block);
 
@@ -285,12 +262,8 @@ public:
   // =========================================================================
   //! do it all, pack, exchange, unpack.
   //!
-  //! \param[in] userdata_block is a userdata block array (i.e. one value per face); must
+  //! \param[in] userdata_block_face is a userdata block array (i.e. one value per face); must
   //!            be sized upon the total number of octant in current MPI process (owned + ghost)
-  //! \param[in] amr_hashmap_device is a device Kokkos::UnorderedMap of keys,value where value is
-  //!            the memory index to find userdata corresponding to a given key
-  //! \param[in] do_allocate is a boolean to tell if we want to allocate internal communication
-  //!            buffers (can be set to false, if you know that re-allocation is not needed)
   void
   exchange(FaceDataArrayBlock_t userdata_block_face);
 
