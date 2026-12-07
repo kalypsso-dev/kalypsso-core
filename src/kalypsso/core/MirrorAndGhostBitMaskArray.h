@@ -260,19 +260,47 @@ private:
   //! host mirror of the bit mask configs
   DataArray<MirrorAndGhostBitMaskConfig<dim>, kalypsso::HostDevice> m_mirror_bit_mask_configs_host;
 
-  //! array of accumulated number of elements mask by mask. Use to derive the amount of memory to
-  //! allocate when exchanging MPI user data (send operation).
+  //! array of number of mirror elements for each mask. Used to derive the amount of memory to
+  //! allocate for the send buffer in MPI operations.
   DataArray<size_t, device_t> m_num_elements_mirror;
 
   //! same as m_num_elements_mirror but on host
   DataArray<size_t, HostDevice> m_num_elements_mirror_host;
 
-  //! array of number of elements mask by mask. Use to derive the amount of memory to
+  //! array of number of mirror elements for each mask and each MPI proc. Used the determine the
+  //! range of elements to send (MPI)
+  DataArray<size_t, device_t> m_num_elements_mirror_per_mpi_proc;
+
+  //! same as m_num_elements_mirror_per_mpi_proc on host
+  DataArray<size_t, device_t> m_num_elements_mirror_per_mpi_proc_host;
+
+  //! array of offset of mirror elements for each mask and each MPI proc. Used the determine the
+  //! range of elements to send (MPI)
+  DataArray<size_t, device_t> m_offset_elements_mirror_per_mpi_proc;
+
+  //! same as m_offset_elements_mirror_per_mpi_proc on host
+  DataArray<size_t, device_t> m_offset_elements_mirror_per_mpi_proc_host;
+
+  //! array of number of ghost elements for each mask. Use to derive the amount of memory to
   //! allocate when exchanging MPI user data (receive operation).
   DataArray<size_t, device_t> m_num_elements_ghost;
 
   //! same as m_num_elements_ghost but on host
   DataArray<size_t, device_t> m_num_elements_ghost_host;
+
+  //! array of number of ghost elements for each mask and each MPI proc. Used the determine the
+  //! range of elements to receive (MPI)
+  DataArray<size_t, device_t> m_num_elements_ghost_per_mpi_proc;
+
+  //! same as m_num_elements_mirror_per_mpi_proc on host
+  DataArray<size_t, device_t> m_num_elements_ghost_per_mpi_proc_host;
+
+  //! array of offset of ghost elements for each mask and each MPI proc. Used the determine the
+  //! range of elements to receive (MPI)
+  DataArray<size_t, device_t> m_offset_elements_ghost_per_mpi_proc;
+
+  //! same as m_offset_elements_mirror_per_mpi_proc on host
+  DataArray<size_t, device_t> m_offset_elements_ghost_per_mpi_proc_host;
 
   /**
    * Reset configuration and memory.
@@ -322,8 +350,16 @@ public:
     , m_mirror_bit_mask_configs_host("MirrorAndGhostBitMaskConfigs_host", 8)
     , m_num_elements_mirror("num_elements_mirror", 0)
     , m_num_elements_mirror_host("num_elements_mirror_host", 0)
+    , m_num_elements_mirror_per_mpi_proc("num_elements_mirror_per_mpi_proc", 0)
+    , m_num_elements_mirror_per_mpi_proc_host("num_elements_mirror_per_mpi_proc_host", 0)
+    , m_offset_elements_mirror_per_mpi_proc("offset_elements_mirror_per_mpi_proc", 0)
+    , m_offset_elements_mirror_per_mpi_proc_host("offset_elements_mirror_per_mpi_proc_host", 0)
     , m_num_elements_ghost("num_elements_ghost", 0)
-    , m_num_elements_ghost_host("num_elements_ghost_host", 0) {};
+    , m_num_elements_ghost_host("num_elements_ghost_host", 0)
+    , m_num_elements_ghost_per_mpi_proc("num_elements_ghost_per_mpi_proc", 0)
+    , m_num_elements_ghost_per_mpi_proc_host("num_elements_ghost_host_per_mpi_proc", 0)
+    , m_offset_elements_ghost_per_mpi_proc("offset_elements_ghost_per_mpi_proc", 0)
+    , m_offset_elements_ghost_per_mpi_proc_host("offset_elements_ghost_host_per_mpi_proc", 0) {};
 
   //! destructor
   ~MirrorAndGhostBitMaskArray() = default;
@@ -338,6 +374,10 @@ public:
     total += m_storage_ghost.allocated_size_in_bytes();
     total += m_storage_mirror_byte_offsets.allocated_size_in_bytes();
     total += m_storage_ghost_byte_offsets.allocated_size_in_bytes();
+    total += m_num_elements_mirror.allocated_size_in_bytes();
+    total += m_num_elements_mirror_per_mpi_proc.allocated_size_in_bytes();
+    total += m_num_elements_ghost.allocated_size_in_bytes();
+    total += m_num_elements_ghost_per_mpi_proc.allocated_size_in_bytes();
     return total;
   }
 
@@ -428,7 +468,7 @@ public:
    * \param[in] mirror_bit_mask_id identifies the bit mask array to update
    */
   auto
-  get_mirror_bit_mask(size_t bit_mask_id) -> bit_mask_view_t
+  get_mirror_bit_mask(size_t bit_mask_id) const -> bit_mask_view_t
   {
     KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
@@ -450,9 +490,8 @@ public:
    * Return sub-array of bit mask values associated to mirrors of given MPI process.
    */
   auto
-  get_mirror_bit_mask(size_t               bit_mask_id,
-                      AMRmesh<dim> const & amr_mesh,
-                      size_t               iproc) -> bit_mask_view_t
+  get_mirror_bit_mask(size_t bit_mask_id, AMRmesh<dim> const & amr_mesh, size_t iproc) const
+    -> bit_mask_view_t
   {
     const auto nmirrors = amr_mesh.local_num_mirrors(iproc);
     const auto mirror_proc_offset = amr_mesh.ghost()->mirror_proc_offsets[iproc];
@@ -473,7 +512,7 @@ public:
    * \param[in] bit_mask_id identifies the bit mask array to update
    */
   auto
-  get_ghost_bit_mask(size_t bit_mask_id) -> bit_mask_view_t
+  get_ghost_bit_mask(size_t bit_mask_id) const -> bit_mask_view_t
   {
     KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
@@ -495,7 +534,7 @@ public:
    * Return sub-array of bit mask values associated to ghost quadrants of given MPI process.
    */
   auto
-  get_ghost_bit_mask(size_t bit_mask_id, AMRmesh<dim> const & amr_mesh, size_t iproc)
+  get_ghost_bit_mask(size_t bit_mask_id, AMRmesh<dim> const & amr_mesh, size_t iproc) const
     -> bit_mask_view_t
   {
     const auto nghosts = amr_mesh.local_num_ghosts(iproc);
@@ -518,7 +557,7 @@ public:
    * \param[in] mask_id identifies a bit mask array
    */
   auto
-  get_mirror_bit_mask_byte_offsets(size_t mask_id) -> bit_mask_offsets_view_t
+  get_mirror_bit_mask_byte_offsets(size_t mask_id) const -> bit_mask_offsets_view_t
   {
     KOKKOS_ASSERT((mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
@@ -544,7 +583,7 @@ public:
    * \param[in] mask_id identifies a bit mask array
    */
   auto
-  get_ghost_bit_mask_byte_offsets(size_t mask_id) -> bit_mask_offsets_view_t
+  get_ghost_bit_mask_byte_offsets(size_t mask_id) const -> bit_mask_offsets_view_t
   {
     KOKKOS_ASSERT((mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
@@ -567,7 +606,7 @@ public:
    * given mask
    */
   auto
-  get_mirror_num_elements(size_t mask_id) -> size_t
+  get_mirror_num_elements(size_t mask_id) const -> size_t
   {
     return m_num_elements_mirror_host(mask_id);
   }
@@ -577,9 +616,53 @@ public:
    * given mask
    */
   auto
-  get_ghost_num_elements(size_t mask_id) -> size_t
+  get_ghost_num_elements(size_t mask_id) const -> size_t
   {
     return m_num_elements_ghost_host(mask_id);
+  }
+
+  /**
+   * Get total number of elements (cells or face fluxes) aggregated over all mirror quadrants
+   * (associated to a given MPI proc) for a given mask
+   */
+  auto
+  get_mirror_num_elements_per_mpi_proc(size_t mask_id, size_t i_proc) const -> size_t
+  {
+    auto const num_procs = m_par_env.size();
+    return m_num_elements_mirror_per_mpi_proc_host(i_proc + num_procs * mask_id);
+  }
+
+  /**
+   * Get total number of elements (cells or face fluxes) aggregated over all ghost quadrants
+   * (associated to a given MPI proc) for a given mask
+   */
+  auto
+  get_ghost_num_elements_per_mpi_proc(size_t mask_id, size_t i_proc) const -> size_t
+  {
+    auto const num_procs = m_par_env.size();
+    return m_num_elements_ghost_per_mpi_proc_host(i_proc + num_procs * mask_id);
+  }
+
+  /**
+   * Get offset to first element (cells or face fluxes) aggregated over all mirror quadrants
+   * (associated to a given MPI proc) for a given mask
+   */
+  auto
+  get_mirror_offset_elements_per_mpi_proc(size_t mask_id, size_t i_proc) const -> size_t
+  {
+    auto const num_procs = m_par_env.size();
+    return m_offset_elements_mirror_per_mpi_proc_host(i_proc + num_procs * mask_id);
+  }
+
+  /**
+   * Get offset to first element (cells or face fluxes) aggregated over all ghost quadrants
+   * (associated to a given MPI proc) for a given mask
+   */
+  auto
+  get_ghost_offset_elements_per_mpi_proc(size_t mask_id, size_t i_proc) const -> size_t
+  {
+    auto const num_procs = m_par_env.size();
+    return m_offset_elements_ghost_per_mpi_proc_host(i_proc + num_procs * mask_id);
   }
 
 }; // class MirrorAndGhostBitMaskArray

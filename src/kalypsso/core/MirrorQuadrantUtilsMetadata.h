@@ -168,6 +168,18 @@ private:
   //! its size should be local_num_mirrors
   DataArray<int32_t, device_t> m_mirror_quadrant_mpi_ranks;
 
+  //! Same array as in p4est ghost data structure, but usable on device
+  DataArray<size_t, device_t> m_mirror_proc_offsets;
+
+  //! Same array as in p4est ghost data structure, but usable on host
+  DataArray<size_t, HostDevice> m_mirror_proc_offsets_host;
+
+  //! Same array as in p4est ghost data structure, but usable on device
+  DataArray<size_t, device_t> m_ghost_proc_offsets;
+
+  //! Same array as in p4est ghost data structure, but usable on host
+  DataArray<size_t, HostDevice> m_ghost_proc_offsets_host;
+
   //! After AMR cycle, mesh changed, i.e. ghosts changed, so here we update
   //! the array of MPI ranks associated, i.e. the MPI rank of the remote MPI task a given mirror has
   //! data to send data to
@@ -179,6 +191,10 @@ private:
   //! to receive data from
   void
   update_mirror_mpi_ranks(AMRmesh<dim> const & amr_mesh);
+
+  //! After AMR cycle, mesh changed, update mirror and ghost MPI processus offsets
+  void
+  update_proc_offsets(AMRmesh<dim> const & amr_mesh);
 
   //! This struct is only defined as way to protect some public API to be called inadvertently
   //! this is the passkey idiom
@@ -201,6 +217,10 @@ public:
     , m_active_neighbors("active_neighbor", 0)
     , m_ghost_quadrant_mpi_ranks("ghost_quadrant_mpi_ranks", 0)
     , m_mirror_quadrant_mpi_ranks("mirror_quadrant_mpi_ranks", 0)
+    , m_mirror_proc_offsets("mirror_proc_offsets", 0)
+    , m_mirror_proc_offsets_host("mirror_proc_offsets_host", 0)
+    , m_ghost_proc_offsets("ghost_proc_offsets", 0)
+    , m_ghost_proc_offsets_host("ghost_proc_offsets_host", 0)
   {}
 
   // ====================================================================
@@ -230,6 +250,18 @@ public:
   active_neighbors() const
   {
     return m_active_neighbors;
+  }
+
+  auto const &
+  mirror_proc_offsets() const
+  {
+    return m_mirror_proc_offsets;
+  }
+
+  auto const &
+  ghost_proc_offsets() const
+  {
+    return m_ghost_proc_offsets;
   }
 
   // ====================================================================

@@ -183,6 +183,23 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update(
       active_neighbors_dev(index) = is_active;
     });
 
+  // also update mirror and ghost proc offsets
+  const auto nranks = static_cast<size_t>(m_par_env.nRanks());
+
+  m_mirror_proc_offsets.resize(nranks + 1);
+  m_mirror_proc_offsets_host.resize(nranks + 1);
+  m_ghost_proc_offsets.resize(nranks + 1);
+  m_ghost_proc_offsets_host.resize(nranks + 1);
+  for (size_t i_proc = 0; i_proc <= nranks; ++i_proc)
+  {
+    m_mirror_proc_offsets_host(i_proc) =
+      static_cast<size_t>(amr_mesh.ghost()->mirror_proc_offsets[i_proc]);
+    m_ghost_proc_offsets_host(i_proc) = static_cast<size_t>(amr_mesh.ghost()->proc_offsets[i_proc]);
+  }
+  Kokkos::deep_copy(m_mirror_proc_offsets.logical_view(),
+                    m_mirror_proc_offsets_host.logical_view());
+  Kokkos::deep_copy(m_ghost_proc_offsets.logical_view(), m_ghost_proc_offsets_host.logical_view());
+
 } // MirrorQuadrantUtilsMetadata<dim, device_t>::update
 
 // explicit template instantiation

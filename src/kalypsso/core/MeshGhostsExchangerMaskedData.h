@@ -19,6 +19,7 @@
 #include <kalypsso/core/MeshMap.h> // for orchard_key_view_t and amr_map_t
 #include <kalypsso/core/orchard_key_base.h>
 #include <kalypsso/core/MirrorAndGhostBitMaskArray.h>
+#include <kalypsso/core/MirrorQuadrantUtilsMetadata.h>
 
 #include <kalypsso/utils/p4est/p4est_wrapper.h>
 #include <kalypsso/core/kalypsso_comm_config.h>
@@ -75,11 +76,12 @@ public:
   // =========================================================================
   //! constructor
   MeshGhostsExchangerMaskedData(
-    const ConfigMap &                                 config_map,
-    const ParallelEnv &                               par_env,
-    AMRmesh<dim> &                                    amr_mesh,
-    MeshMap<dim, device_t> &                          mesh_map,
-    core::MirrorAndGhostBitMaskArray<dim, device_t> & mirror_and_ghost_bit_mask_array)
+    const ConfigMap &                                        config_map,
+    const ParallelEnv &                                      par_env,
+    AMRmesh<dim> &                                           amr_mesh,
+    MeshMap<dim, device_t> &                                 mesh_map,
+    core::MirrorAndGhostBitMaskArray<dim, device_t> &        mirror_and_ghost_bit_mask_array,
+    core::MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_metadata)
     : m_config_map(config_map)
     , m_par_env(par_env)
     , m_amr_mesh(amr_mesh)
@@ -87,6 +89,7 @@ public:
     , m_send("MeshGhostsExchangerMaskedData - send buffer", 0)
     , m_recv("MeshGhostsExchangerMaskedData - recv buffer", 0)
     , m_mirror_and_ghost_bit_mask_array(mirror_and_ghost_bit_mask_array)
+    , m_mirror_metadata(mirror_metadata)
   {}
 
   // =========================================================================
@@ -128,7 +131,7 @@ public:
   //! (orchard keys, index) to be valid, i.e. calling MeshMap::fill_map is necessary after any mesh
   //! changes (p4est_balance, p4est_partition)
   void
-  pack_mirror_data(DataArrayBlock_t userdata_block);
+  pack_mirror_data(DataArrayBlock_t const & userdata_block, size_t mask_id);
 
   // =========================================================================
   // =========================================================================
@@ -141,13 +144,13 @@ public:
   //!            ghost->ghosts->elem_count)
   //!
   void
-  unpack_ghost_data(DataArrayBlock_t userdata_block);
+  unpack_ghost_data(DataArrayBlock_t const & userdata_block, size_t mask_id);
 
   // =========================================================================
   // =========================================================================
   //! actually perform MPI comm to send and receive ghost quadrant userdata
   void
-  do_mpi_send_recv();
+  do_mpi_send_recv(size_t num_vars, size_t mask_id);
 
   // =========================================================================
   // =========================================================================
@@ -181,7 +184,10 @@ protected:
   comm_buffer_t m_recv;
 
   //! mirror and ghost bit mask array
-  core::MirrorAndGhostBitMaskArray<dim, device_t> m_mirror_and_ghost_bit_mask_array;
+  core::MirrorAndGhostBitMaskArray<dim, device_t> const & m_mirror_and_ghost_bit_mask_array;
+
+  //! mirror metadata
+  core::MirrorQuadrantUtilsMetadata<dim, device_t> const & m_mirror_metadata;
 
 }; // class MeshGhostsExchangerMaskedData
 
