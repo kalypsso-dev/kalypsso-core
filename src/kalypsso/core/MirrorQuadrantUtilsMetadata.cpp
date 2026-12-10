@@ -202,6 +202,28 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update(
 
 } // MirrorQuadrantUtilsMetadata<dim, device_t>::update
 
+// ====================================================================
+// ====================================================================
+template <size_t dim, typename device_t>
+auto
+MirrorQuadrantUtilsMetadata<dim, device_t>::allocated_size_in_bytes() const -> size_t
+{
+
+  size_t size = 0;
+
+  size += m_mirror_global_indexes.allocated_size_in_bytes();
+  size += m_active_neighbors.allocated_size_in_bytes();
+  size += m_ghost_quadrant_mpi_ranks.allocated_size_in_bytes();
+  size += m_mirror_quadrant_mpi_ranks.allocated_size_in_bytes();
+  size += m_mirror_proc_offsets.allocated_size_in_bytes();
+  // size += m_mirror_proc_offsets_host.allocated_size_in_bytes();
+  size += m_ghost_proc_offsets.allocated_size_in_bytes();
+  // size += m_ghost_proc_offsets_host.allocated_size_in_bytes();
+
+  return size;
+
+} // MirrorQuadrantUtilsMetadata<dim, device_t>::allocated_size_in_bytes
+
 // explicit template instantiation
 template class MirrorQuadrantUtilsMetadata<2, kalypsso::DefaultDevice>;
 template class MirrorQuadrantUtilsMetadata<3, kalypsso::DefaultDevice>;

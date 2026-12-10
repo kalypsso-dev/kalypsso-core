@@ -295,6 +295,12 @@ public:
          NeighborConnectivity<dim, device_t> const & mirror_connectivity,
          ConfigMap const &                           config_map);
 
+  // ====================================================================
+  // ====================================================================
+  //! return amount of allocated memory in bytes
+  auto
+  allocated_size_in_bytes() const -> size_t;
+
 }; // class MirrorQuadrantUtilsMetadata
 
 // explicit template instantiation
