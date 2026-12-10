@@ -359,7 +359,7 @@ public:
     , m_num_elements_ghost_per_mpi_proc("num_elements_ghost_per_mpi_proc", 0)
     , m_num_elements_ghost_per_mpi_proc_host("num_elements_ghost_host_per_mpi_proc", 0)
     , m_offset_elements_ghost_per_mpi_proc("offset_elements_ghost_per_mpi_proc", 0)
-    , m_offset_elements_ghost_per_mpi_proc_host("offset_elements_ghost_host_per_mpi_proc", 0) {};
+    , m_offset_elements_ghost_per_mpi_proc_host("offset_elements_ghost_host_per_mpi_proc", 0){};
 
   //! destructor
   ~MirrorAndGhostBitMaskArray() = default;
@@ -449,7 +449,7 @@ public:
                    NeighborConnectivity<dim, device_t> const &        mirror_connectivity);
 
   /**
-   * Udpate mask byte offsets (considered as private API).
+   * Update mask byte offsets (considered as private API).
    */
   void update_mask_byte_offsets(InternalToken);
 
@@ -490,8 +490,9 @@ public:
    * Return sub-array of bit mask values associated to mirrors of given MPI process.
    */
   auto
-  get_mirror_bit_mask(size_t bit_mask_id, AMRmesh<dim> const & amr_mesh, size_t iproc) const
-    -> bit_mask_view_t
+  get_mirror_bit_mask(size_t               bit_mask_id,
+                      AMRmesh<dim> const & amr_mesh,
+                      size_t               iproc) const -> bit_mask_view_t
   {
     const auto nmirrors = amr_mesh.local_num_mirrors(iproc);
     const auto mirror_proc_offset = amr_mesh.ghost()->mirror_proc_offsets[iproc];
@@ -534,8 +535,9 @@ public:
    * Return sub-array of bit mask values associated to ghost quadrants of given MPI process.
    */
   auto
-  get_ghost_bit_mask(size_t bit_mask_id, AMRmesh<dim> const & amr_mesh, size_t iproc) const
-    -> bit_mask_view_t
+  get_ghost_bit_mask(size_t               bit_mask_id,
+                     AMRmesh<dim> const & amr_mesh,
+                     size_t               iproc) const -> bit_mask_view_t
   {
     const auto nghosts = amr_mesh.local_num_ghosts(iproc);
     const auto ghost_proc_offset = amr_mesh.ghost()->proc_offsets[iproc];
