@@ -120,7 +120,7 @@ public:
    * return amount of allocated memory in bytes
    */
   virtual auto
-  allocated_size_in_bytes() const -> size_t;
+  allocated_size_in_bytes() const -> uint64_t;
 
   // =========================================================================
   // =========================================================================

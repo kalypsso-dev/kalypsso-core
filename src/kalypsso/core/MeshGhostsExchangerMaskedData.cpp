@@ -54,7 +54,7 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::resize(size_t num_var_per_cell,
 // =========================================================================
 template <size_t dim, typename T, typename device_t>
 auto
-MeshGhostsExchangerMaskedData<dim, T, device_t>::allocated_size_in_bytes() const -> size_t
+MeshGhostsExchangerMaskedData<dim, T, device_t>::allocated_size_in_bytes() const -> uint64_t
 {
   return (m_send.size() * sizeof(T) + m_recv.size() * sizeof(T));
 }
