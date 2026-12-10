@@ -38,7 +38,6 @@ template <size_t dim, typename device_t>
 void
 run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 {
-
   using Hydro_t = core::models::Hydro;
   using DataArrayBlock_t = DataArrayBlock<dim, real_t, device_t>;
 
@@ -249,6 +248,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
     // ====================================================================
 
     MPI_Barrier(par_env.mpi_comm());
+
     KALYPSSO_INFO("\n\n");
 
     for (int irank = 0; irank < par_env.size(); ++irank)
@@ -271,25 +271,26 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
               if constexpr (dim == 2)
               {
-                KALYPSSO_INFO("[rank={}] mirror to proc={} imirror={}, key={} x={} y={} - block\n",
-                              par_env.rank(),
-                              iproc,
-                              iOct,
-                              key,
-                              xyz[IX],
-                              xyz[IY]);
-              }
-              else if constexpr (dim == 3)
-              {
-                KALYPSSO_INFO(
-                  "[rank={}] mirror to proc={} imirror={}, key={} x={} y={} z={} - block\n",
+                KALYPSSO_INFO_ALL(
+                  "[rank={}] mirror to proc={} imirror={:3}, key={:#X} x={:8.5f} y={:8.5f} - block",
                   par_env.rank(),
                   iproc,
                   iOct,
                   key,
                   xyz[IX],
-                  xyz[IY],
-                  xyz[IZ]);
+                  xyz[IY]);
+              }
+              else if constexpr (dim == 3)
+              {
+                KALYPSSO_INFO_ALL("[rank={}] mirror to proc={} imirror={:3}, key={:#X} x={:8.5f} "
+                                  "y={:8.5f} z={:8.5f} - block",
+                                  par_env.rank(),
+                                  iproc,
+                                  iOct,
+                                  key,
+                                  xyz[IX],
+                                  xyz[IY],
+                                  xyz[IZ]);
               }
             }
           }
@@ -320,33 +321,35 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
             // (provided by functor f)
             if constexpr (dim == 2)
             {
-              KALYPSSO_INFO(
-                "[rank={}] ghost i={}, key={} x={} y={} data_block_recv={} data_block_true={} "
-                "- diff={}\n",
-                par_env.rank(),
-                iOct,
-                key,
-                xyz[IX],
-                xyz[IY],
-                userdata_block_host(icell, ivar, iOct),
-                f(xyz_cell[IX], xyz_cell[IY], ivar),
-                userdata_block_host(icell, ivar, iOct) - f(xyz_cell[IX], xyz_cell[IY], ivar));
+              KALYPSSO_INFO_ALL("[rank={}] ghost i={:4}, key={:#X} x={:8.5f} y={:8.5f} "
+                                "data_block_recv={} data_block_true={} "
+                                "- diff={}",
+                                par_env.rank(),
+                                iOct,
+                                key,
+                                xyz[IX],
+                                xyz[IY],
+                                userdata_block_host(icell, ivar, iOct),
+                                f(xyz_cell[IX], xyz_cell[IY], ivar),
+                                userdata_block_host(icell, ivar, iOct) -
+                                  f(xyz_cell[IX], xyz_cell[IY], ivar));
             }
             else if constexpr (dim == 3)
             {
-              KALYPSSO_INFO("[rank={}] ghost i={}, key={} x={} y={} z={} data_block_recv={} "
-                            "data_block_true={} "
-                            "- diff={}\n",
-                            par_env.rank(),
-                            iOct,
-                            key,
-                            xyz[IX],
-                            xyz[IY],
-                            xyz[IZ],
-                            userdata_block_host(icell, ivar, iOct),
-                            f(xyz_cell[IX], xyz_cell[IY], xyz_cell[IZ], ivar),
-                            userdata_block_host(icell, ivar, iOct) -
-                              f(xyz_cell[IX], xyz_cell[IY], xyz_cell[IZ], ivar));
+              KALYPSSO_INFO_ALL("[rank={}] ghost i={:4}, key={:#X} x={:8.5f} y={:8.5f} z={:8.5f} "
+                                "data_block_recv={} "
+                                "data_block_true={} "
+                                "- diff={}",
+                                par_env.rank(),
+                                iOct,
+                                key,
+                                xyz[IX],
+                                xyz[IY],
+                                xyz[IZ],
+                                userdata_block_host(icell, ivar, iOct),
+                                f(xyz_cell[IX], xyz_cell[IY], xyz_cell[IZ], ivar),
+                                userdata_block_host(icell, ivar, iOct) -
+                                  f(xyz_cell[IX], xyz_cell[IY], xyz_cell[IZ], ivar));
             }
           }
         }
@@ -383,8 +386,8 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
               if constexpr (dim == 2)
               {
-                KALYPSSO_INFO(
-                  "[rank={}] mirror to proc={} imirror={}, key={} x={} y={} - block face\n",
+                KALYPSSO_INFO_ALL(
+                  "[rank={}] mirror to proc={} imirror={}, key={} x={} y={} - block face",
                   par_env.rank(),
                   iproc,
                   iOct,
@@ -394,8 +397,8 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
               }
               else if constexpr (dim == 3)
               {
-                KALYPSSO_INFO(
-                  "[rank={}] mirror to proc={} imirror={}, key={} x={} y={} z={} - block face\n",
+                KALYPSSO_INFO_ALL(
+                  "[rank={}] mirror to proc={} imirror={}, key={} x={} y={} z={} - block face",
                   par_env.rank(),
                   iproc,
                   iOct,
@@ -439,10 +442,10 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
             // (provided by functor f)
             if constexpr (dim == 2)
             {
-              KALYPSSO_INFO(
-                "[rank={}] ghost i={}, key={} x={} y={} data_block_face_recv={} "
+              KALYPSSO_INFO_ALL(
+                "[rank={}] ghost i={:5}, key={:#X} x={:8.5f} y={:8.5f} data_block_face_recv={} "
                 "data_block_face_true={} "
-                "- diff={}\n",
+                "- diff={}",
                 par_env.rank(),
                 iOct,
                 key,
@@ -455,10 +458,11 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
             }
             else if constexpr (dim == 3)
             {
-              KALYPSSO_INFO(
-                "[rank={}] ghost i={}, key={} x={} y={} z={} data_block_face_recv={} "
+              KALYPSSO_INFO_ALL(
+                "[rank={}] ghost i={:5}, key={:#X} x={:8.5f} y={:8.5f} z={:8.5f} "
+                "data_block_face_recv={} "
                 "data_block_face_true={} "
-                "- diff={}\n",
+                "- diff={}",
                 par_env.rank(),
                 iOct,
                 key,
