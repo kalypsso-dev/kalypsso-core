@@ -89,6 +89,7 @@ endif()
 # ##################################################################################################
 if(KALYPSSO_CORE_USE_MPI)
 
+  # old version
   add_executable(test_AMR_ghost_exchange_mpi "")
 
   target_sources(test_AMR_ghost_exchange_mpi PRIVATE test_AMR_ghost_exchange_mpi.cpp)
@@ -106,6 +107,27 @@ if(KALYPSSO_CORE_USE_MPI)
     target_compile_definitions(test_AMR_ghost_exchange_mpi
                                PRIVATE -DSPDLOG_ACTIVE_LEVEL=${KALYPSSO_CORE_LOG_LEVEL})
     target_link_libraries(test_AMR_ghost_exchange_mpi PUBLIC spdlog::spdlog)
+  endif(KALYPSSO_CORE_USE_SPDLOG)
+
+
+  # new version
+  add_executable(test_AMR_ghost_exchange_mpi_masked_data "")
+
+  target_sources(test_AMR_ghost_exchange_mpi_masked_data PRIVATE test_AMR_ghost_exchange_mpi_masked_data.cpp)
+
+  target_include_directories(
+    test_AMR_ghost_exchange_mpi_masked_data PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
+                                       $<INSTALL_INTERFACE:include/kalypsso/test>)
+
+  target_link_libraries(
+    test_AMR_ghost_exchange_mpi_masked_data PUBLIC kalypsso::core kalypsso::p4est_wrap kalypsso::config
+                                       kalypsso::mpiUtils kalypsso::AMRtest)
+  target_link_libraries(test_AMR_ghost_exchange_mpi_masked_data PRIVATE kalypsso_warnings)
+
+  if(KALYPSSO_CORE_USE_SPDLOG)
+    target_compile_definitions(test_AMR_ghost_exchange_mpi_masked_data
+                               PRIVATE -DSPDLOG_ACTIVE_LEVEL=${KALYPSSO_CORE_LOG_LEVEL})
+    target_link_libraries(test_AMR_ghost_exchange_mpi_masked_data PUBLIC spdlog::spdlog)
   endif(KALYPSSO_CORE_USE_SPDLOG)
 
 endif(KALYPSSO_CORE_USE_MPI)
