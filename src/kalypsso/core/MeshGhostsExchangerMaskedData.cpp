@@ -92,7 +92,7 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::pack_mirror_data(
 
       const auto i_mirror = bytes_index / num_bytes_per_quadrant;
       const auto i_byte = bytes_index - i_mirror * num_bytes_per_quadrant;
-      const auto i_cell = 8 * i_byte;
+      auto       i_cell = 8 * i_byte;
 
       const auto i_oct = mirror_global_indexes(i_mirror);
 
@@ -100,15 +100,17 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::pack_mirror_data(
       if (byte_mask == 0)
         return; // nothing to write
 
-      size_t write_idx = num_vars * byte_offsets(bytes_index) + i_var;
+      size_t count = static_cast<size_t>(Kokkos::popcount(byte_mask));
+      size_t write_idx = num_vars * byte_offsets(bytes_index) + i_var * count;
 
       for (int bit = 0; bit < 8; ++bit)
       {
         if (byte_mask & (1U << bit))
         {
           send_buffer(write_idx) = userdata_block(i_cell, i_var, i_oct);
-          write_idx += num_vars;
+          write_idx++;
         }
+        i_cell++;
       }
     });
 
@@ -151,7 +153,7 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::unpack_ghost_data(
 
       const auto i_ghost = bytes_index / num_bytes_per_quadrant;
       const auto i_byte = bytes_index - i_ghost * num_bytes_per_quadrant;
-      const auto i_cell = 8 * i_byte;
+      auto       i_cell = 8 * i_byte;
 
       const auto i_oct = i_ghost + local_num_quadrants;
 
@@ -159,15 +161,17 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::unpack_ghost_data(
       if (byte_mask == 0)
         return; // nothing to read
 
-      size_t read_idx = num_vars * byte_offsets(bytes_index) + i_var;
+      size_t count = static_cast<size_t>(Kokkos::popcount(byte_mask));
+      size_t read_idx = num_vars * byte_offsets(bytes_index) + i_var * count;
 
       for (int bit = 0; bit < 8; ++bit)
       {
         if (byte_mask & (1U << bit))
         {
           userdata_block(i_cell, i_var, i_oct) = recv_buffer(read_idx);
-          read_idx += num_vars;
+          read_idx++;
         }
+        i_cell++;
       }
     });
 
@@ -237,12 +241,10 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv(size_t num_var
     // remote MPI process iproc actually owns interesting data, we want to receive those data
     if (num_elements_in_proc > 0)
     {
-      auto recv_range = std::pair<std::size_t, std::size_t>(
-        offset_elements_in_proc, offset_elements_in_proc + num_elements_in_proc);
-      auto recv_buff = Kokkos::subview(m_recv, recv_range);
-
-      requests[num_recv] =
-        m_par_env.comm().MPI_Irecv(recv_buff, iproc, KALYPSSO_COMM_GHOST_EXCHANGE_TAG);
+      requests[num_recv] = m_par_env.comm().MPI_Irecv(m_recv.data() + offset_elements_in_proc,
+                                                      static_cast<int>(num_elements_in_proc),
+                                                      iproc,
+                                                      KALYPSSO_COMM_GHOST_EXCHANGE_TAG);
 
       num_recv++;
     }
@@ -268,12 +270,11 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv(size_t num_var
 
     if (num_elements_in_proc > 0)
     {
-      auto send_range = std::pair<std::size_t, std::size_t>(
-        offset_elements_in_proc, offset_elements_in_proc + num_elements_in_proc);
-      auto send_buff = Kokkos::subview(m_send, send_range);
-
       requests[num_requests_recv + num_send] =
-        m_par_env.comm().MPI_Isend(send_buff, iproc, KALYPSSO_COMM_GHOST_EXCHANGE_TAG);
+        m_par_env.comm().MPI_Isend(m_send.data() + offset_elements_in_proc,
+                                   static_cast<int>(num_elements_in_proc),
+                                   iproc,
+                                   KALYPSSO_COMM_GHOST_EXCHANGE_TAG);
 
       num_send++;
     }

@@ -84,6 +84,7 @@ public:
     core::MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_metadata)
     : m_config_map(config_map)
     , m_par_env(par_env)
+    , m_par_env_dev(par_env)
     , m_amr_mesh(amr_mesh)
     , m_mesh_map(mesh_map)
     , m_send("MeshGhostsExchangerMaskedData - send buffer", 0)
@@ -170,6 +171,9 @@ protected:
 
   //! parallel environment
   const ParallelEnv & m_par_env;
+
+  //! parallel environment
+  ParallelEnvDevice m_par_env_dev;
 
   //! AMRmesh reference object, mostly for accessing p4est ghost object
   AMRmesh<dim> & m_amr_mesh;
