@@ -52,7 +52,7 @@ MeshGhostsExchanger<dim, T, device_t>::resize(size_t data_size_per_quad)
 // =========================================================================
 template <size_t dim, typename T, typename device_t>
 auto
-MeshGhostsExchanger<dim, T, device_t>::allocated_size_in_bytes() const -> size_t
+MeshGhostsExchanger<dim, T, device_t>::allocated_size_in_bytes() const -> uint64_t
 {
   size_t size = m_storage.size() * sizeof(T);
   return size;

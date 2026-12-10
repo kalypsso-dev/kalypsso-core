@@ -277,6 +277,17 @@ public:
   {
     return m_mesh_ghosts_exchanger;
   }
+
+  /**
+   * \brief Gets the mesh ghosts exchanger.
+   *
+   * \return The mesh ghosts exchanger.
+   */
+  MeshGhostsExchangerMaskedData<dim, real_t, device_t> &
+  get_mesh_ghosts_exchanger_masked_data()
+  {
+    return m_mesh_ghosts_exchanger_masked_data;
+  }
 #endif // KALYPSSO_CORE_USE_MPI
 
   /**
@@ -382,6 +393,10 @@ public:
   {
     m_profiling_mgr.print_timings(total_time, header);
   }
+
+  //! return amount of allocated memory in bytes
+  virtual auto
+  allocated_size_in_bytes() const -> uint64_t;
 
 protected:
   //! Kokkos execution space

@@ -294,8 +294,8 @@ public:
 
   // =========================================================================
   // =========================================================================
-  uint64_t
-  allocated_size_in_bytes()
+  auto
+  allocated_size_in_bytes() const -> uint64_t
   {
     uint64_t total = 0;
     total += m_neighbor_count_view.allocated_size_in_bytes();
