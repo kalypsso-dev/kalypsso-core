@@ -7,6 +7,7 @@
 #include <kalypsso/core/kalypsso_data_container.h>
 
 #include <cstdint>
+#include <vector>
 
 #include "gtest/gtest.h"
 
@@ -604,6 +605,149 @@ run_kalypsso_data_container_EdgeDataArrayBlock_2d_noghost()
 
 // ====================================================================
 // ====================================================================
+void
+check_DataArray_unmanaged()
+{
+  using device_t = HostDevice;
+
+  using DataArrayUnmanaged_t = DataArray<int64_t, device_t, StorageType::UNMANAGED>;
+
+  const size_t num_elts = 18;
+
+  {
+    // the unmanaged view extent must be exactly num_elements, whatever the capacity growth
+    // rate is: the growth factor never applies to foreign memory
+    std::vector<int64_t> buffer(num_elts, -1);
+
+    DataArrayUtils::set_growth_rate(KALYPSSO_NUM(1.2));
+    auto data = DataArrayUnmanaged_t(buffer.data(), num_elts);
+    DataArrayUtils::set_growth_rate(DataArrayUtils::m_capacity_growth_rate_default);
+
+    EXPECT_EQ(data.num_elements(), num_elts);
+    EXPECT_EQ(data.physical_view().extent(0), num_elts);
+
+    data(3) = 7;
+    EXPECT_EQ(buffer[3], 7);
+  }
+
+  {
+    // variant with an explicit capacity larger than num_elements: the unmanaged view extent is
+    // the caller-provided capacity
+    const size_t         capacity = 24;
+    std::vector<int64_t> buffer(capacity, -1);
+
+    auto data = DataArrayUnmanaged_t(buffer.data(), num_elts, capacity);
+    EXPECT_EQ(data.num_elements(), num_elts);
+    EXPECT_EQ(data.physical_view().extent(0), capacity);
+
+    data(17) = 5;
+    EXPECT_EQ(buffer[17], 5);
+  }
+
+  {
+    // resize and resize_and_reset are no-ops on unmanaged arrays: the wrapped memory and the
+    // logical size must be left untouched
+    std::vector<int64_t> buffer(num_elts, -1);
+    auto                 data = DataArrayUnmanaged_t(buffer.data(), num_elts);
+
+    data.resize(10);
+    EXPECT_EQ(data.num_elements(), num_elts);
+
+    data.resize_and_reset(10);
+    EXPECT_EQ(data.num_elements(), num_elts);
+
+    for (size_t i = 0; i < num_elts; ++i)
+    {
+      EXPECT_EQ(buffer[i], -1) << "unmanaged memory touched at index " << i;
+    }
+  }
+}
+
+// ====================================================================
+// ====================================================================
+void
+check_DataArray_resize_and_reset()
+{
+  using device_t = HostDevice;
+
+  using DataArray_t = DataArray<int64_t, device_t>;
+
+  DataArrayUtils::set_growth_rate(KALYPSSO_NUM(1.2));
+
+  const size_t num_elts = 18;
+  auto         data = DataArray_t("data", num_elts);
+
+  // capacity is 21 (floor(18 * 1.2)), logical size is 18
+  EXPECT_EQ(data.physical_view().extent(0), 21);
+
+  // fill the whole capacity with a sentinel value
+  Kokkos::deep_copy(data.physical_view(), static_cast<int64_t>(-1));
+
+  // shrink the logical size: only the logical part must be reset to zero, the capacity tail
+  // must be left untouched
+  data.resize_and_reset(10);
+
+  EXPECT_EQ(data.num_elements(), 10);
+  EXPECT_EQ(data.physical_view().extent(0), 21);
+
+  auto physical = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, data.physical_view());
+  for (size_t i = 0; i < 10; ++i)
+  {
+    EXPECT_EQ(physical(i), 0) << "logical part not reset to zero at index " << i;
+  }
+  for (size_t i = 10; i < 21; ++i)
+  {
+    EXPECT_EQ(physical(i), -1) << "capacity tail modified at index " << i;
+  }
+
+  DataArrayUtils::set_growth_rate(DataArrayUtils::m_capacity_growth_rate_default);
+}
+
+// ====================================================================
+// ====================================================================
+void
+check_DataArrayBlock_unmanaged_2d()
+{
+  constexpr int dim = 2;
+
+  using device_t = HostDevice;
+
+  using DataArrayBlockUnmanaged_t = DataArrayBlock<dim, real_t, device_t, StorageType::UNMANAGED>;
+
+  const auto    bSize = block_size_t<dim>{ 3, 5 };
+  const int32_t num_vars = 2;
+  const int32_t num_octs = 4;
+
+  const size_t num_elements = static_cast<size_t>(Kokkos::dim_prod(bSize)) * num_vars * num_octs;
+
+  std::vector<real_t> buffer(num_elements, -1);
+
+  // the unmanaged view extent must be exactly the logical size, whatever the capacity growth
+  // rate is: the growth factor never applies to foreign memory
+  DataArrayUtils::set_growth_rate(KALYPSSO_NUM(1.2));
+  auto data = DataArrayBlockUnmanaged_t(buffer.data(), bSize, num_vars, num_octs);
+  DataArrayUtils::set_growth_rate(DataArrayUtils::m_capacity_growth_rate_default);
+
+  EXPECT_EQ(data.physical_view().extent(0), num_elements);
+  EXPECT_EQ(data.logical_size_in_elements(), num_elements);
+
+  // resize and resize_and_reset are no-ops on unmanaged blocks: the wrapped memory and the
+  // logical sizes must be left untouched
+  data.resize_and_reset(8);
+  EXPECT_EQ(data.num_quadrants(), num_octs);
+
+  for (size_t i = 0; i < num_elements; ++i)
+  {
+    EXPECT_EQ(buffer[i], -1) << "unmanaged memory touched at index " << i;
+  }
+
+  // regular element access through the wrapper
+  data(2, 1, 0, 3) = 42;
+  EXPECT_EQ(buffer[95], 42); // flat_index(2, 1, 0, 3) == 95
+}
+
+// ====================================================================
+// ====================================================================
 TEST(kalypsso_shared_test, kalypsso_data_container_DataArrayBlock)
 {
   run_kalypsso_data_container_DataArrayBlock_2d();
@@ -614,6 +758,9 @@ TEST(kalypsso_shared_test, kalypsso_data_container_DataArrayBlock)
   check_DataArray_resize();
   check_DataArrayBlock_resize_2d();
   check_FaceDataArrayBlock_resize_2d();
+  check_DataArray_unmanaged();
+  check_DataArray_resize_and_reset();
+  check_DataArrayBlock_unmanaged_2d();
 
 } // TEST: kalypsso_shared_test/kalypsso_data_container_DataArrayBlock
 

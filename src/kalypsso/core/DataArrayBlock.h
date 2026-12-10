@@ -256,6 +256,10 @@ public:
   {}
 
   //! this constructor is only allowed when we want a class that doesn't own data
+  //!
+  //! The wrapped buffer must hold at least dim_prod(bSize) * num_vars * num_quadrants elements:
+  //! the unmanaged view extent is exactly this logical size (the capacity growth factor never
+  //! applies to foreign memory).
   template <StorageType st_ = st, std::enable_if_t<(st_ == StorageType::UNMANAGED), bool> = true>
   DataArrayBlock(T * ptr, block_size_t<dim> bSize, int32_t num_vars, int32_t num_quadrants)
     : m_bSize(bSize)
@@ -263,12 +267,13 @@ public:
     , m_num_cells(Kokkos::dim_prod(bSize))
     , m_num_vars(num_vars)
     , m_num_quadrants(num_quadrants)
-    , m_storage_capacity(DataArrayUtils::allocated_capacity(Kokkos::dim_prod(bSize) * num_vars *
-                                                            static_cast<size_t>(num_quadrants)))
+    , m_storage_capacity(static_cast<size_t>(Kokkos::dim_prod(bSize)) * num_vars *
+                         static_cast<size_t>(num_quadrants))
     , m_storage(ptr, m_storage_capacity)
   {}
 
-  //! move constructor
+  //! constructor taking ownership of an already allocated view; the view must be at least
+  //! dim_prod(bSize) * num_vars * num_quadrants long
   template <StorageType st_ = st, std::enable_if_t<(st_ == StorageType::OWNED), bool> = true>
   DataArrayBlock(block_size_t<dim> bSize,
                  int32_t           num_vars,
@@ -281,7 +286,11 @@ public:
     , m_num_quadrants(num_quadrants)
     , m_storage_capacity(some_data.size())
     , m_storage(some_data)
-  {}
+  {
+    KOKKOS_ASSERT(some_data.size() >= static_cast<size_t>(Kokkos::dim_prod(bSize)) * num_vars *
+                                        static_cast<size_t>(num_quadrants) &&
+                  "some_data smaller than logical size");
+  }
 
   // ==================================================================================
   /**
@@ -650,31 +659,49 @@ public:
   }
 
   // ==================================================================================
-  //! resize (by re-allocating) but do not initialize
+  //! resize (by re-allocating) but do not initialize; not allowed when the class doesn't own
+  //! its data
   void
   resize(int32_t num_quadrants)
   {
-    m_num_quadrants = num_quadrants;
-
-    // only resize when the requested new size is larger than capacity
-    if (logical_size_in_elements() > m_storage_capacity)
+    if constexpr (st == StorageType::OWNED)
     {
-      size_t new_storage_capacity = DataArrayUtils::allocated_capacity(
-        m_num_cells * m_num_vars * static_cast<size_t>(num_quadrants));
+      m_num_quadrants = num_quadrants;
 
-      Kokkos::resize(
-        Kokkos::view_alloc(Kokkos::WithoutInitializing), m_storage, new_storage_capacity);
-      m_storage_capacity = new_storage_capacity;
+      // only resize when the requested new size is larger than capacity
+      if (logical_size_in_elements() > m_storage_capacity)
+      {
+        size_t new_storage_capacity = DataArrayUtils::allocated_capacity(
+          m_num_cells * m_num_vars * static_cast<size_t>(num_quadrants));
+
+        Kokkos::resize(
+          Kokkos::view_alloc(Kokkos::WithoutInitializing), m_storage, new_storage_capacity);
+        m_storage_capacity = new_storage_capacity;
+      }
+    }
+    else
+    {
+      // resizing is not allowed when the class doesn't own its data
+      KALYPSSO_WARN("Attempting to resize an unmanaged DataArrayBlock. This is not allowed.");
     }
   } // resize
 
   // ==================================================================================
-  //! resize (by re-allocating) and initialize to zero
+  //! resize (by re-allocating) and initialize to zero; only the logical part of the storage is
+  //! initialized (not the whole capacity); not allowed when the class doesn't own its data
   void
   resize_and_reset(int32_t num_quadrants)
   {
-    resize(num_quadrants);
-    Kokkos::deep_copy(m_storage, 0);
+    if constexpr (st == StorageType::OWNED)
+    {
+      resize(num_quadrants);
+      Kokkos::deep_copy(logical_view(), 0);
+    }
+    else
+    {
+      // resizing is not allowed when the class doesn't own its data
+      KALYPSSO_WARN("Attempting to resize an unmanaged DataArrayBlock. This is not allowed.");
+    }
   } // resize_and_reset
 
   // ==================================================================================

@@ -34,6 +34,15 @@ namespace kalypsso
  * \class DataArray
  *
  * A helper class wrapping a 1d Kokkos::View with specific memory allocation strategy (capacity).
+ *
+ * The logical size (num_elements) is decoupled from the physical capacity: resizing only
+ * reallocates when the requested size exceeds the current capacity (geometric growth factor
+ * set globally through DataArrayUtils).
+ *
+ * Copying is shallow: the wrapped Kokkos::View is refcounted, so a copy shares the same memory
+ * (data is NOT duplicated). In particular, resizing one instance leaves the other one pointing
+ * to the previous allocation. Use create_host_mirror_view_and_copy() or Kokkos::deep_copy when
+ * an actual duplication is needed.
  */
 template <typename T, typename device_t, StorageType st = StorageType::OWNED>
 class DataArray
@@ -78,20 +87,39 @@ public:
   {}
 
   //! this constructor is only allowed when we want a class that doesn't own data
+  //!
+  //! The wrapped buffer must hold at least num_elements elements: the unmanaged view extent is
+  //! exactly num_elements (the capacity growth factor never applies to foreign memory).
   template <StorageType st_ = st, std::enable_if_t<(st_ == StorageType::UNMANAGED), bool> = true>
   DataArray(T * ptr, size_t num_elements)
     : m_num_elements(num_elements)
-    , m_storage_capacity(DataArrayUtils::allocated_capacity(static_cast<size_t>(num_elements)))
-    , m_storage(ptr, m_storage_capacity)
+    , m_storage_capacity(num_elements)
+    , m_storage(ptr, num_elements)
   {}
 
-  //! move constructor
+  //! this constructor is only allowed when we want a class that doesn't own data
+  //!
+  //! Variant wrapping a buffer strictly larger than num_elements: the unmanaged view extent is
+  //! the given capacity, as known by the caller (who owns the memory).
+  template <StorageType st_ = st, std::enable_if_t<(st_ == StorageType::UNMANAGED), bool> = true>
+  DataArray(T * ptr, size_t num_elements, size_t capacity)
+    : m_num_elements(num_elements)
+    , m_storage_capacity(capacity)
+    , m_storage(ptr, capacity)
+  {
+    KOKKOS_ASSERT(capacity >= num_elements && "capacity smaller than num_elements");
+  }
+
+  //! constructor taking ownership of an already allocated view; the view must be at least
+  //! num_elements long
   template <StorageType st_ = st, std::enable_if_t<(st_ == StorageType::OWNED), bool> = true>
   DataArray(size_t num_elements, FlatArray_t && some_data)
     : m_num_elements(num_elements)
     , m_storage_capacity(some_data.size())
     , m_storage(some_data)
-  {}
+  {
+    KOKKOS_ASSERT(some_data.size() >= num_elements && "some_data smaller than num_elements");
+  }
 
   DataArray(const DataArray & other) = default;
 
@@ -243,13 +271,22 @@ public:
   } // DataArray::resize
 
   // ==================================================================================
-  //! resize (by re-allocating) and initialize to zero
+  //! resize (by re-allocating) and initialize to zero; only the logical part of the storage is
+  //! initialized (not the whole capacity); not allowed when the class doesn't own its data
   void
   resize_and_reset(size_t num_elements)
   {
 
-    resize(num_elements);
-    Kokkos::deep_copy(m_storage, 0);
+    if constexpr (st == StorageType::OWNED)
+    {
+      resize(num_elements);
+      Kokkos::deep_copy(logical_view(), 0);
+    }
+    else
+    {
+      // resizing is not allowed when the class doesn't own its data
+      KALYPSSO_WARN("Attempting to resize an unmanaged DataArray. This is not allowed.");
+    }
 
   } // resize_and_reset
 
