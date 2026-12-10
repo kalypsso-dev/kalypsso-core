@@ -660,7 +660,7 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_mask_byte_offsets(InternalToke
   m_storage_mirror_byte_offsets.resize(total_size[BitMask::MIRROR] + 1);
   m_storage_ghost_byte_offsets.resize(total_size[BitMask::GHOST] + 1);
 
-  // 3. parallel scan sum oll mask data
+  // 3. parallel scan sum all mask data
   const auto storage_mirror = m_storage_mirror;
   const auto storage_mirror_byte_offsets = m_storage_mirror_byte_offsets;
 
