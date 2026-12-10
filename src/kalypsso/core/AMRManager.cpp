@@ -213,6 +213,23 @@ AMRManager<dim, device_t>::register_mirror_bit_mask(
 
 // ================================================================================================
 // ================================================================================================
+template <size_t dim, typename device_t>
+auto
+AMRManager<dim, device_t>::allocated_size_in_bytes() const -> uint64_t
+{
+  uint64_t size = 0;
+
+  size += m_mirror_connectivity.allocated_size_in_bytes();
+  size += m_mirror_metadata.allocated_size_in_bytes();
+  size += m_mirror_and_ghost_bit_mask_array.allocated_size_in_bytes();
+  size += m_mesh_ghosts_exchanger.allocated_size_in_bytes();
+  size += m_mesh_ghosts_exchanger_masked_data.allocated_size_in_bytes();
+
+  return size;
+}
+
+// ================================================================================================
+// ================================================================================================
 template class AMRManager<2, kalypsso::DefaultDevice>;
 template class AMRManager<3, kalypsso::DefaultDevice>;
 
