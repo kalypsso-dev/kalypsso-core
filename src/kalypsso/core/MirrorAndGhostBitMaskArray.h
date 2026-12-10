@@ -272,35 +272,35 @@ private:
   DataArray<size_t, device_t> m_num_elements_mirror_per_mpi_proc;
 
   //! same as m_num_elements_mirror_per_mpi_proc on host
-  DataArray<size_t, device_t> m_num_elements_mirror_per_mpi_proc_host;
+  DataArray<size_t, HostDevice> m_num_elements_mirror_per_mpi_proc_host;
 
   //! array of offset of mirror elements for each mask and each MPI proc. Used the determine the
   //! range of elements to send (MPI)
   DataArray<size_t, device_t> m_offset_elements_mirror_per_mpi_proc;
 
   //! same as m_offset_elements_mirror_per_mpi_proc on host
-  DataArray<size_t, device_t> m_offset_elements_mirror_per_mpi_proc_host;
+  DataArray<size_t, HostDevice> m_offset_elements_mirror_per_mpi_proc_host;
 
   //! array of number of ghost elements for each mask. Use to derive the amount of memory to
   //! allocate when exchanging MPI user data (receive operation).
   DataArray<size_t, device_t> m_num_elements_ghost;
 
   //! same as m_num_elements_ghost but on host
-  DataArray<size_t, device_t> m_num_elements_ghost_host;
+  DataArray<size_t, HostDevice> m_num_elements_ghost_host;
 
   //! array of number of ghost elements for each mask and each MPI proc. Used the determine the
   //! range of elements to receive (MPI)
   DataArray<size_t, device_t> m_num_elements_ghost_per_mpi_proc;
 
   //! same as m_num_elements_mirror_per_mpi_proc on host
-  DataArray<size_t, device_t> m_num_elements_ghost_per_mpi_proc_host;
+  DataArray<size_t, HostDevice> m_num_elements_ghost_per_mpi_proc_host;
 
   //! array of offset of ghost elements for each mask and each MPI proc. Used the determine the
   //! range of elements to receive (MPI)
   DataArray<size_t, device_t> m_offset_elements_ghost_per_mpi_proc;
 
   //! same as m_offset_elements_mirror_per_mpi_proc on host
-  DataArray<size_t, device_t> m_offset_elements_ghost_per_mpi_proc_host;
+  DataArray<size_t, HostDevice> m_offset_elements_ghost_per_mpi_proc_host;
 
   /**
    * Reset configuration and memory.
@@ -366,8 +366,8 @@ public:
 
   // =========================================================================
   // =========================================================================
-  uint64_t
-  allocated_size_in_bytes()
+  auto
+  allocated_size_in_bytes() const -> uint64_t
   {
     uint64_t total = 0;
     total += m_storage_mirror.allocated_size_in_bytes();
