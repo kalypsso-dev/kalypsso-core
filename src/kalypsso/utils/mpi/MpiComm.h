@@ -20,6 +20,9 @@
 #include <kalypsso/utils/mpi/mpi_utils.h>
 #include <mpi.h>
 
+#include <Kokkos_Core.hpp>
+#include <Kokkos_Macros.hpp> // for KOKKOS_ENABLE_XXX
+
 #include <memory> // for std::shared_ptr
 #include <vector>
 
@@ -467,23 +470,65 @@ public:
   MPI_Request
   MPI_Isend(const Kokkos_View_t & view, int dest, int tag) const
   {
+    static_assert(Kokkos::is_view<Kokkos_View_t>::value,
+                  "Kokkos_View_t must be a Kokkos::View type");
+
+    if (!view.span_is_contiguous() || view.span() != view.size())
+    {
+      // throw std::runtime_error("MPI_Isend requires a contiguous Kokkos::View");
+      Kokkos::abort("MPI_Isend requires a contiguous Kokkos::View");
+    }
+
     using namespace MpiComm_impl;
-    MPI_Datatype type = mpi_type<typename Kokkos_View_t::value_type>();
+    MPI_Datatype type = mpi_type<typename Kokkos_View_t::non_const_value_type>();
     MPI_Request  r = MPI_REQUEST_NULL;
     CHECK_MPI_ERR(::MPI_Isend(
       view.data(), static_cast<int>(view.size()), type, dest, tag, MPI_Comm(*this), &r));
     return r;
   }
 
-  template <typename Kokkos_View_t>
+  template <typename data_t>
   MPI_Request
-  MPI_Irecv(const Kokkos_View_t & view, int dest, int tag) const
+  MPI_Isend(const data_t * data, int num_elements, int dest, int tag) const
   {
     using namespace MpiComm_impl;
-    MPI_Datatype type = mpi_type<typename Kokkos_View_t::value_type>();
+    MPI_Datatype type = mpi_type<data_t>();
+    MPI_Request  r = MPI_REQUEST_NULL;
+    CHECK_MPI_ERR(::MPI_Isend(data, num_elements, type, dest, tag, MPI_Comm(*this), &r));
+    return r;
+  }
+
+  template <typename Kokkos_View_t>
+  MPI_Request
+  MPI_Irecv(const Kokkos_View_t & view, int source, int tag) const
+  {
+    static_assert(Kokkos::is_view<Kokkos_View_t>::value,
+                  "Kokkos_View_t must be a Kokkos::View type");
+    static_assert(!std::is_const_v<typename Kokkos_View_t::value_type>,
+                  "MPI_Irecv requires a non-const view");
+
+    if (!view.span_is_contiguous())
+    {
+      // throw std::runtime_error("MPI_Irecv requires a contiguous Kokkos::View");
+      Kokkos::abort("MPI_Irecv requires a contiguous Kokkos::View");
+    }
+
+    using namespace MpiComm_impl;
+    MPI_Datatype type = mpi_type<typename Kokkos_View_t::non_const_value_type>();
     MPI_Request  r = MPI_REQUEST_NULL;
     CHECK_MPI_ERR(::MPI_Irecv(
-      view.data(), static_cast<int>(view.size()), type, dest, tag, MPI_Comm(*this), &r));
+      view.data(), static_cast<int>(view.size()), type, source, tag, MPI_Comm(*this), &r));
+    return r;
+  }
+
+  template <typename data_t>
+  MPI_Request
+  MPI_Irecv(data_t * data, int num_elements, int source, int tag) const
+  {
+    using namespace MpiComm_impl;
+    MPI_Datatype type = mpi_type<data_t>();
+    MPI_Request  r = MPI_REQUEST_NULL;
+    CHECK_MPI_ERR(::MPI_Irecv(data, num_elements, type, source, tag, MPI_Comm(*this), &r));
     return r;
   }
 
@@ -508,6 +553,11 @@ public:
                int                        source,
                int                        tag_recv) const
   {
+    static_assert(Kokkos::is_view<Kokkos_View_send_t>::value,
+                  "view_send must have a Kokkos::View type");
+    static_assert(Kokkos::is_view<Kokkos_View_recv_t>::value,
+                  "view_recv must have a Kokkos::View type");
+
     using namespace MpiComm_impl;
     MPI_Datatype type_send = mpi_type<typename Kokkos_View_send_t::value_type>();
     MPI_Datatype type_recv = mpi_type<typename Kokkos_View_recv_t::value_type>();
