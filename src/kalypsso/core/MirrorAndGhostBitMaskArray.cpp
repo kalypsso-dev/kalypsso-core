@@ -528,6 +528,9 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
     update_mask(InternalToken{}, mesh_map, mirror_quad_metadata, mirror_connectivity, i_mask);
   }
 
+  // fence before MPI exchange
+  Kokkos::fence();
+
   // 4. MPI exchange
   exchange_all_masks(amr_mesh);
 
