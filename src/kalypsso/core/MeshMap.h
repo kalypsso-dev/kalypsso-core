@@ -234,7 +234,7 @@ public:
   hashmap_clone()
   {
     amr_hashmap_t clone;
-    clone.rehash(m_amr_hashmap.size());
+    clone.rehash(m_amr_hashmap.capacity());
     Kokkos::deep_copy(clone, m_amr_hashmap);
     return clone;
     // return KokkosExt::clone_unordered_map(m_amr_hashmap);
@@ -254,7 +254,7 @@ public:
   hashmap_host_clone()
   {
     amr_hashmap_host_t clone;
-    clone.rehash(m_amr_hashmap_host.size());
+    clone.rehash(m_amr_hashmap_host.capacity());
     Kokkos::deep_copy(clone, m_amr_hashmap_host);
     return clone;
     // return KokkosExt::clone_unordered_map(m_amr_hashmap_host);
