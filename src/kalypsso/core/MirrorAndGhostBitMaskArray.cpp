@@ -87,7 +87,6 @@ template <size_t dim, typename device_t>
 void
 MirrorAndGhostBitMaskArray<dim, device_t>::exchange_all_masks(AMRmesh<dim> const & amr_mesh)
 {
-
   // total number of MPI procs
   const auto num_procs = m_par_env.size();
 

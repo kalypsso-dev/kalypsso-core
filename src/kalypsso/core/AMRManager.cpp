@@ -26,7 +26,8 @@ namespace core
 // ================================================================================================
 template <size_t dim, typename device_t>
 AMRManager<dim, device_t>::AMRManager(ParallelEnv const & par_env, ConfigMap const & config_map)
-  : m_config_map(config_map)
+  : m_par_env(par_env)
+  , m_config_map(config_map)
   , m_mesh(par_env, config_map)
   , m_mesh_map(std::make_shared<MeshMap<dim, device_t>>(config_map, par_env))
   , m_amr_context(0)
@@ -90,6 +91,14 @@ AMRManager<dim, device_t>::rebuild(bool reset_ghosts)
   m_mesh_map->update_orchard_keys(m_mesh.forest(), m_mesh.ghost());
   m_mesh_map->update_conformal_status();
   refresh_mirror_and_ghost_metadata();
+  // if (m_par_env.rank() == 0)
+  // {
+  //   const auto num_mask = dim == 2 ? 3 : 4;
+  //   for (size_t i_mask = 0; i_mask < num_mask; ++i_mask)
+  //   {
+  //     m_mirror_and_ghost_bit_mask_array.mask_config(i_mask).print();
+  //   }
+  // }
 }
 
 // ================================================================================================

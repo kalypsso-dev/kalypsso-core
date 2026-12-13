@@ -288,6 +288,12 @@ public:
   {
     return m_mesh_ghosts_exchanger_masked_data;
   }
+
+  auto
+  mirror_and_ghost_bit_mask_array() const -> MirrorAndGhostBitMaskArray<dim, device_t> const &
+  {
+    return m_mirror_and_ghost_bit_mask_array;
+  }
 #endif // KALYPSSO_CORE_USE_MPI
 
   /**
@@ -401,6 +407,9 @@ public:
 protected:
   //! Kokkos execution space
   using ExecutionSpace = typename device_t::execution_space;
+
+  //! parallel environment
+  const ParallelEnv & m_par_env;
 
   //! config map (input parameter)
   const ConfigMap & m_config_map;
