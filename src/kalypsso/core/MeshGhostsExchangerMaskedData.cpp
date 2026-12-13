@@ -101,7 +101,7 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::pack_mirror_data(
         return; // nothing to write
 
       size_t count = static_cast<size_t>(Kokkos::popcount(byte_mask));
-      size_t write_idx = num_vars * byte_offsets(bytes_index) + i_var * count;
+      size_t write_idx = num_vars * (byte_offsets(bytes_index) - byte_offsets(0)) + i_var * count;
 
       for (int bit = 0; bit < 8; ++bit)
       {
@@ -162,7 +162,7 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::unpack_ghost_data(
         return; // nothing to read
 
       size_t count = static_cast<size_t>(Kokkos::popcount(byte_mask));
-      size_t read_idx = num_vars * byte_offsets(bytes_index) + i_var * count;
+      size_t read_idx = num_vars * (byte_offsets(bytes_index) - byte_offsets(0)) + i_var * count;
 
       for (int bit = 0; bit < 8; ++bit)
       {
@@ -294,7 +294,6 @@ void
 MeshGhostsExchangerMaskedData<dim, T, device_t>::exchange(DataArrayBlock_t userdata_block,
                                                           size_t           mask_id)
 {
-
   // check if (re-)allocation needed
   resize(static_cast<size_t>(userdata_block.num_vars()), mask_id);
 
