@@ -135,18 +135,35 @@ struct MirrorAndGhostBitMaskConfig
 
   //! print config
   void
-  print()
+  print() const
   {
-    KALYPSSO_INFO("Bit mask array config #{} offset_mirror={} size_mirror={} offset_ghost={} "
-                  "size_ghost={} block_size= {} {} type={}",
-                  mirror_bit_mask_id,
-                  offset[BitMask::MIRROR],
-                  size[BitMask::MIRROR],
-                  offset[BitMask::GHOST],
-                  size[BitMask::GHOST],
-                  block_sizes[IX],
-                  block_sizes[IY],
-                  type._to_string());
+    if constexpr (dim == 2)
+    {
+      KALYPSSO_INFO("Bit mask array config #{} offset_mirror={} size_mirror={} offset_ghost={} "
+                    "size_ghost={} block_size= {} {} type={}",
+                    mirror_bit_mask_id,
+                    offset[BitMask::MIRROR],
+                    size[BitMask::MIRROR],
+                    offset[BitMask::GHOST],
+                    size[BitMask::GHOST],
+                    block_sizes[IX],
+                    block_sizes[IY],
+                    type._to_string());
+    }
+    else if constexpr (dim == 3)
+    {
+      KALYPSSO_INFO("Bit mask array config #{} offset_mirror={} size_mirror={} offset_ghost={} "
+                    "size_ghost={} block_size= {} {} {} type={}",
+                    mirror_bit_mask_id,
+                    offset[BitMask::MIRROR],
+                    size[BitMask::MIRROR],
+                    offset[BitMask::GHOST],
+                    size[BitMask::GHOST],
+                    block_sizes[IX],
+                    block_sizes[IY],
+                    block_sizes[IZ],
+                    type._to_string());
+    }
   }
 
 }; // struct MirrorAndGhostBitMaskConfig
