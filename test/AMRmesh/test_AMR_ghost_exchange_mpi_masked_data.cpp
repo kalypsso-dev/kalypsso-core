@@ -317,7 +317,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
                     const auto byte = ielem / 8;
                     const auto bit = ielem - 8 * byte;
                     const auto tmp = mask_ghost(ghost_offset + static_cast<size_t>(byte));
-                    const auto value = (tmp >> bit) & 0x1;
+                    [[maybe_unused]] const auto value = (tmp >> bit) & 0x1;
                     // if (value > 0)
                     {
                       const auto icell2 = i + block_sizes[IX] * j;
