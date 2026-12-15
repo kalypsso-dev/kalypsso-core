@@ -207,7 +207,6 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv(size_t num_var
     const auto num_ghost_elements_in_proc =
       m_mirror_and_ghost_bit_mask_array.get_ghost_num_elements_per_mpi_proc(
         mask_id, static_cast<size_t>(iproc));
-    KALYPSSO_ASSERT(num_ghost_elements_in_proc >= 0);
     if (num_ghost_elements_in_proc > 0)
     {
       num_requests_recv++;
@@ -216,7 +215,6 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv(size_t num_var
     const auto num_mirror_elements_in_proc =
       m_mirror_and_ghost_bit_mask_array.get_mirror_num_elements_per_mpi_proc(
         mask_id, static_cast<size_t>(iproc));
-    KALYPSSO_ASSERT(num_mirror_elements_in_proc >= 0);
     if (num_mirror_elements_in_proc > 0)
     {
       num_requests_send++;

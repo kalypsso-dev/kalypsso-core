@@ -91,15 +91,18 @@ public:
   // =========================================================================
   // =========================================================================
   //! destructor
-  virtual ~MeshGhostsExchangerMaskedData() = default;
+  ~MeshGhostsExchangerMaskedData() = default;
 
   // =========================================================================
   // =========================================================================
-  //! resize device buffer for performing ghost data exchange.
+  //! resize device buffers for performing ghost data exchange.
+  //!
+  //! buffers only grow: when fewer elements need to be exchanged after a mesh change, the
+  //! previously allocated capacity is kept (to avoid repeated reallocations).
   //!
   //! \param[in] num_var_per_cell is the number of variables per cell to transfer
   //! \param[in] mask_id mask number
-  virtual void
+  void
   resize(size_t num_var_per_cell, size_t mask_id);
 
   // =========================================================================
@@ -107,7 +110,7 @@ public:
   /**
    * return amount of allocated memory in bytes
    */
-  virtual auto
+  auto
   allocated_size_in_bytes() const -> uint64_t;
 
   // =========================================================================
