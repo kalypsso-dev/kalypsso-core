@@ -54,6 +54,12 @@ NeighborConnectivity<dim, device_t>::refresh(NeighborConnectivity &     neighbor
     },
     total_number_of_neighbors);
 
+  // on an empty local mesh the scan lambda never runs: write the sentinel offset explicitly
+  if (num_quadrants == 0)
+  {
+    Kokkos::deep_copy(global_offsets_view.logical_view(), 0);
+  }
+
   // resize neighbor connectivity table
   neighbor_connectivity.resize_connectivity(total_number_of_neighbors);
 
@@ -121,8 +127,10 @@ NeighborConnectivity<dim, device_t>::report(ParallelEnv const & par_env, std::st
                 num_quadrants_neighbors_sum / num_ranks,
                 num_quadrants_neighbors_max)
 
-  const auto num_neigh_per_quad = static_cast<real_t>(m_neighbor_octant_ids_view.size()) /
-                                  static_cast<real_t>(m_neighbor_count_view.size());
+  const real_t num_neigh_per_quad =
+    num_quadrants > 0 ? static_cast<real_t>(num_quadrants_neighbors) /
+                          static_cast<real_t>(num_quadrants)
+                      : ZERO_F;
   real_t num_neigh_per_quad_min = ZERO_F;
   real_t num_neigh_per_quad_sum = ZERO_F;
   real_t num_neigh_per_quad_max = ZERO_F;
