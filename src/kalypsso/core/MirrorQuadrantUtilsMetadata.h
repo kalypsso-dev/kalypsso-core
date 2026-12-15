@@ -134,9 +134,17 @@ flat_index_to_direction(int32_t flatindex) -> shift_t<dim>
  *
  * \brief Provide a way to store all mirror quadrant metadata related to their neighborhood.
  *
- * More precisely we store as a cache memory all the Morton key in a 3x3 neighborhood, as well as
- * the MPI ranks of the neighbor octants in order to identify to which MPI process current mirror
- * octant should send data to.
+ * More precisely this class caches, as Kokkos DataArrays usable on device:
+ * - the global index of each mirror quadrant, i.e. the index in [0, local_num_quadrants) of the
+ *   locally owned quadrant it refers to,
+ * - a flag per entry of the mirror connectivity table telling whether the neighbor quadrant is
+ *   locally present on the receiving rank (see m_active_neighbors),
+ * - the MPI rank attached to each ghost quadrant (rank to receive data from) and to each mirror
+ *   quadrant (rank to send data to),
+ * - the p4est ghost and mirror proc offsets.
+ *
+ * The Morton keys of the mirror quadrants are not stored here; they are available from
+ * MeshMap::mirror_orchard_keys().
  */
 template <size_t dim, typename device_t>
 class MirrorQuadrantUtilsMetadata
