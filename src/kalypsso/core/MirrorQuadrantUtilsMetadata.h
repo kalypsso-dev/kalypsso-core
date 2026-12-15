@@ -153,9 +153,16 @@ private:
   //! local_num_quadrants)
   DataArray<iOct_t, device_t> m_mirror_global_indexes;
 
-  //! array with same layout and length as the mirror connectivity table
-  //! indicating which neighbor are actually ghost, will be used to determine if current mirror
-  //! quadrant contains data that need to be sent to another MPI process
+  //! Array with same layout and length as the mirror connectivity table: the entry at a given
+  //! index is a neighbor slot of the mirror quadrant with id
+  //! mirror_connectivity.quadrant_owner()(index).
+  //!
+  //! It is true if and only if the neighbor octant is a ghost quadrant owned by the same MPI
+  //! rank the mirror sends data to (ghost_quadrant_mpi_ranks == mirror_quadrant_mpi_ranks),
+  //! i.e. a neighbor already locally present on the receiving rank. The ghost exchange send
+  //! bit masks (MirrorAndGhostBitMaskArray) are built from these flags: only the cell (or
+  //! flux) elements of a mirror quadrant intersecting the stencil ghost box of an active
+  //! neighbor are marked for sending.
   DataArray<bool, device_t> m_active_neighbors;
 
   //! array of mpi ranks for all ghost quadrants.
