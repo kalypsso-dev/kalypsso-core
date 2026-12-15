@@ -455,7 +455,7 @@ public:
    */
   void
   update_mask(InternalToken,
-              MeshMap<dim, device_t> &                           mesh_map,
+              MeshMap<dim, device_t> const &                     mesh_map,
               MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
               NeighborConnectivity<dim, device_t> const &        mirror_connectivity,
               size_t                                             mirror_bit_mask_id);
@@ -468,7 +468,7 @@ public:
    *
    */
   void
-  update_all_masks(MeshMap<dim, device_t> &                           mesh_map,
+  update_all_masks(MeshMap<dim, device_t> const &                     mesh_map,
                    AMRmesh<dim> const &                               amr_mesh,
                    MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
                    NeighborConnectivity<dim, device_t> const &        mirror_connectivity);
