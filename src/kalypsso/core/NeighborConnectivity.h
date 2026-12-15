@@ -59,6 +59,15 @@ namespace core
  *
  * Counting the number of neighbor is necessary for memory allocation for having a neighbor
  * connectivity table.
+ *
+ * \note The neighbor search only probes three levels around each quadrant: the same level,
+ * one level coarser (the father key) and one level finer (the children keys). It therefore
+ * assumes that the mesh is 2:1 balanced not only across faces but also across edges and
+ * corners, as produced by the AMR cycle (p4est balance with CONNECT_FULL). On a mesh
+ * balanced across faces only, a diagonal neighbor refined two levels finer is silently
+ * counted as absent and missing from the connectivity table (incomplete stencil for the
+ * ghost exchange, but no memory inconsistency: the counting and filling passes probe the
+ * same levels).
  */
 template <size_t dim, typename device_t>
 class NeighborConnectivity
