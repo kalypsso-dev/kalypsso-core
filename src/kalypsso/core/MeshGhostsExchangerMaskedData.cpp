@@ -135,14 +135,12 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::unpack_ghost_data(
   const auto num_bytes = mask_config.size[core::BitMask::GHOST];
   const auto num_bytes_per_quadrant = mask_config.num_bytes_per_quadrant();
 
-  // const auto ghost_global_indexes = m_mirror_metadata.mirror_global_indexes();
-
   const auto num_vars = static_cast<size_t>(userdata_block.num_vars());
 
   const auto recv_buffer = m_recv;
   const auto local_num_quadrants = static_cast<size_t>(m_amr_mesh.local_num_quadrants());
 
-  // compact copy userdata (mirror quadrant) into send buffer
+  // compact copy recv buffer data into ghost quadrant userdata
   Kokkos::parallel_for(
     "unpack_ghost_data - block data",
     Kokkos::RangePolicy<exec_space>(0, num_bytes * num_vars),
