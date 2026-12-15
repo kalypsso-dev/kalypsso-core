@@ -39,10 +39,8 @@ AMRManager<dim, device_t>::AMRManager(ParallelEnv const & par_env, ConfigMap con
   , m_mirror_metadata(par_env)
   , m_mirror_and_ghost_bit_mask_array(par_env, config_map)
   , m_mesh_ghosts_exchanger(config_map, par_env, m_mesh, *m_mesh_map)
-  , m_mesh_ghosts_exchanger_masked_data(config_map,
-                                        par_env,
+  , m_mesh_ghosts_exchanger_masked_data(par_env,
                                         m_mesh,
-                                        *m_mesh_map,
                                         m_mirror_and_ghost_bit_mask_array,
                                         m_mirror_metadata)
   , m_mesh_partitioner(config_map, par_env)
