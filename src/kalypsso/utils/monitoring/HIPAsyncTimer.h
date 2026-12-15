@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 kalypsso-core authors
+// SPDX-FileCopyrightText: 2026 kalypsso-core authors
 //
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
@@ -11,6 +11,8 @@
 #define KALYPSSO_UTILS_MONITORING_HIPASYNCTIMER_H_
 
 #include <hip/hip_runtime.h>
+
+#include <Kokkos_Core.hpp> // for Kokkos::HIP::hip_stream()
 
 #include <cassert>
 
@@ -26,6 +28,9 @@ namespace kalypsso
  *
  * hipEventSynchronize is called with some delay (asynchronously) to avoid too much synchronization
  * between CPU and GPU, and allow the CPU to perform useful stuff while the GPU is computing.
+ *
+ * Events are recorded on the Kokkos HIP execution stream, so that they bracket exactly the
+ * kernels Kokkos enqueues between start() and stop() calls.
  *
  * The way to achieve this is to use an array of HIP events (start/stop), and use two indexes one
  * to write/record events, and the other to read/synchronize then and compute accumulated time.
@@ -47,9 +52,9 @@ protected:
     ~HIPEvent() { hipEventDestroy(m_event); }
 
     void
-    record()
+    record(hipStream_t stream)
     {
-      auto res = hipEventRecord(m_event, 0);
+      auto res = hipEventRecord(m_event, stream);
       assertm(res == hipSuccess, "Recording HIP event failed");
     }
 
@@ -78,9 +83,9 @@ protected:
   static constexpr int NUM_EVENTS = 32;
   using idx_t = uint64_t;
 
-  HIPEvent startEv[NUM_EVENTS], stopEv[NUM_EVENTS];
-  idx_t    readIdx, writeIdx;
-  double   total_time;
+  HIPEvent       startEv[NUM_EVENTS], stopEv[NUM_EVENTS];
+  mutable idx_t  readIdx, writeIdx;
+  mutable double total_time;
 
 public:
   // =======================================================
@@ -106,7 +111,7 @@ public:
   {
     [[maybe_unused]] const auto processed_events = process_events(false);
 
-    startEv[writeIdx % NUM_EVENTS].record();
+    startEv[writeIdx % NUM_EVENTS].record(kokkos_stream());
   }
 
   // =======================================================
@@ -117,7 +122,7 @@ public:
   void
   stop()
   {
-    stopEv[writeIdx % NUM_EVENTS].record();
+    stopEv[writeIdx % NUM_EVENTS].record(kokkos_stream());
     assertm(writeIdx < std::numeric_limits<idx_t>::max(), "writeIdx is definitely too large");
 
     writeIdx++;
@@ -139,10 +144,13 @@ public:
   // =======================================================
   // =======================================================
   /**
-   * return elapsed time in seconds (as record in total_time)
+   * return elapsed time in seconds (as recorded in total_time)
+   *
+   * const method: reading the elapsed time may lazily process completed device events,
+   * hence the mutable internal counters.
    */
   double
-  elapsed()
+  elapsed() const
   {
     // flush events to process
     [[maybe_unused]] const auto processed_events = process_events(true);
@@ -154,6 +162,22 @@ private:
   // =======================================================
   // =======================================================
   /**
+   * \brief Return the stream the Kokkos HIP execution space enqueues kernels on.
+   *
+   * Profiling events must be recorded on the very stream the measured kernels run on:
+   * recording them on another stream (e.g. the legacy default stream 0) gives no ordering
+   * guarantee between events and kernels, and the legacy stream adds implicit device-wide
+   * synchronization.
+   */
+  static hipStream_t
+  kokkos_stream()
+  {
+    return Kokkos::HIP().hip_stream();
+  }
+
+  // =======================================================
+  // =======================================================
+  /**
    * Process a pair of start/stop event and accumulate time.
    *
    * \param[in] enforce_synchronization is true, CPU is blocked waiting for the stop event to happen
@@ -161,7 +185,7 @@ private:
    * When stop even is satisfied, total_time is updated, and the read index incremented.
    */
   void
-  process_event(bool enforce_synchronize = true)
+  process_event(bool enforce_synchronize = true) const
   {
 
     float gpuTime;
@@ -186,7 +210,7 @@ private:
    * \return the number of events processed, i.e. events for which hipEventQuery was successful.
    */
   int
-  process_events(bool flush = false)
+  process_events(bool flush = false) const
   {
 
     int            processed = 0;
