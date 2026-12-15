@@ -1,5 +1,12 @@
-add_library(kalypsso_monitoring HostTimer.h CudaBlockingTimer.h CudaAsyncTimer.h HIPAsyncTimer.h memory_utils.h
-                                ProfilingManager.h ProfilingManager.cpp)
+add_library(
+  kalypsso_monitoring
+  HostTimer.h
+  CudaBlockingTimer.h
+  CudaAsyncTimer.h
+  HIPAsyncTimer.h
+  memory_utils.h
+  ProfilingManager.h
+  ProfilingManager.cpp)
 
 target_include_directories(
   kalypsso_monitoring

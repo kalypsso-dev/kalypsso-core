@@ -79,8 +79,8 @@ protected:
   using idx_t = uint64_t;
 
   HIPEvent startEv[NUM_EVENTS], stopEv[NUM_EVENTS];
-  idx_t     readIdx, writeIdx;
-  double    total_time;
+  idx_t    readIdx, writeIdx;
+  double   total_time;
 
 public:
   // =======================================================
