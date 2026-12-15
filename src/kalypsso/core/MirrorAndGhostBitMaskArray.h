@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 /**
- * \file MirrorAndGhostQuadrantUtilsMetadata.h
+ * \file MirrorAndGhostBitMaskArray.h
  *
- * This is a container for metadata related to mirror and ghost quadrants (used for computing MPI
- * ghost exchange patterns).
+ * Contains a class to compute and store bit mask arrays for mirror and ghost quadrants, used to
+ * determine MPI ghost exchange patterns.
  */
 #ifndef KALYPSSO_CORE_MIRRORANDGHOSTBITMASKARRAY_H_
 #define KALYPSSO_CORE_MIRRORANDGHOSTBITMASKARRAY_H_
@@ -213,6 +213,10 @@ make_neighbor_quadrant_ghost_box(key_t const &                            key,
  * mirror bit mask is determined by a ghost stencil pattern (associated to a given
  * DataArrayGhostedBlock shape)
  *
+ * Bits are packed from the least significant bit of each byte, elements being ordered as in
+ * cellindex_to_coord with the mask block sizes: element 8*b + i of a mirror octant corresponds
+ * to bit i of byte b of its bit mask.
+ *
  * A ghost stencil pattern is a structure containing:
  * - a block size array corresponding to the number of cells per block / octant for each direction
  * - a ghosted shape size as specified in DataArrayGhostedBlock (ghosted size and a shift)
@@ -262,10 +266,14 @@ private:
   //! raw storage for all ghost bit mask
   DataArray<storage_t, device_t> m_storage_ghost;
 
-  //! raw storage for all mirror byte offsets
+  //! offsets into the packed mirror MPI messages, one per byte of m_storage_mirror plus a
+  //! sentinel: entry i is the number of active elements (cumulative bit count) in the first i
+  //! bytes of the mirror bit masks
   DataArray<size_t, device_t> m_storage_mirror_byte_offsets;
 
-  //! raw storage for all ghost byte offsets
+  //! offsets into the packed ghost MPI messages, one per byte of m_storage_ghost plus a
+  //! sentinel: entry i is the number of active elements (cumulative bit count) in the first i
+  //! bytes of the ghost bit masks
   DataArray<size_t, device_t> m_storage_ghost_byte_offsets;
 
   //! number of bit mask
@@ -309,14 +317,14 @@ private:
   //! range of elements to receive (MPI)
   DataArray<size_t, device_t> m_num_elements_ghost_per_mpi_proc;
 
-  //! same as m_num_elements_mirror_per_mpi_proc on host
+  //! same as m_num_elements_ghost_per_mpi_proc on host
   DataArray<size_t, HostDevice> m_num_elements_ghost_per_mpi_proc_host;
 
   //! array of offset of ghost elements for each mask and each MPI proc. Used the determine the
   //! range of elements to receive (MPI)
   DataArray<size_t, device_t> m_offset_elements_ghost_per_mpi_proc;
 
-  //! same as m_offset_elements_mirror_per_mpi_proc on host
+  //! same as m_offset_elements_ghost_per_mpi_proc on host
   DataArray<size_t, HostDevice> m_offset_elements_ghost_per_mpi_proc_host;
 
   /**
@@ -374,7 +382,7 @@ public:
     , m_num_elements_ghost("num_elements_ghost", 0)
     , m_num_elements_ghost_host("num_elements_ghost_host", 0)
     , m_num_elements_ghost_per_mpi_proc("num_elements_ghost_per_mpi_proc", 0)
-    , m_num_elements_ghost_per_mpi_proc_host("num_elements_ghost_host_per_mpi_proc", 0)
+    , m_num_elements_ghost_per_mpi_proc_host("num_elements_ghost_per_mpi_proc_host", 0)
     , m_offset_elements_ghost_per_mpi_proc("offset_elements_ghost_per_mpi_proc", 0)
     , m_offset_elements_ghost_per_mpi_proc_host("offset_elements_ghost_host_per_mpi_proc", 0){};
 
@@ -466,7 +474,8 @@ public:
                    NeighborConnectivity<dim, device_t> const &        mirror_connectivity);
 
   /**
-   * Update mask byte offsets (considered as private API).
+   * Update the element offsets into the packed mirror and ghost MPI messages (considered as
+   * private API).
    */
   void update_mask_byte_offsets(InternalToken);
 
@@ -570,8 +579,9 @@ public:
   }
 
   /**
-   * Return array of byte offsets for mirror quadrants associated to a given mask id (unmanaged
-   * kokkos view on device)
+   * Return the array of element offsets into the packed mirror MPI messages associated to a
+   * given mask id (unmanaged kokkos view on device): entry i is the number of active elements in
+   * the first i bytes of the mask storage
    *
    * \param[in] mask_id identifies a bit mask array
    */
@@ -596,8 +606,9 @@ public:
   }
 
   /**
-   * Return array of byte offsets for ghost quadrants associated to a given mask id (unmanaged
-   * kokkos view on device)
+   * Return the array of element offsets into the packed ghost MPI messages associated to a
+   * given mask id (unmanaged kokkos view on device): entry i is the number of active elements in
+   * the first i bytes of the mask storage
    *
    * \param[in] mask_id identifies a bit mask array
    */
