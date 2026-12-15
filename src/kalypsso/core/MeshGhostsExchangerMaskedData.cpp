@@ -188,6 +188,12 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv(size_t num_var
   // total number of MPI procs
   const auto num_procs = m_par_env.size();
 
+  // Bit mask arrays are exchanged with tags KALYPSSO_COMM_GHOST_EXCHANGE_TAG + i_mask (see
+  // MirrorAndGhostBitMaskArray::exchange_all_masks); pick a tag beyond that range so that mask
+  // and masked-data messages can never be mismatched, even if both exchanges overlap in time.
+  const auto tag = KALYPSSO_COMM_GHOST_EXCHANGE_TAG +
+                   static_cast<int>(m_mirror_and_ghost_bit_mask_array.num_bit_mask() + mask_id);
+
   // vector of MPI request for asynchronous send and receives
   std::vector<MPI_Request> requests;
 
@@ -244,7 +250,7 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv(size_t num_var
       requests[num_recv] = m_par_env.comm().MPI_Irecv(m_recv.data() + offset_elements_in_proc,
                                                       static_cast<int>(num_elements_in_proc),
                                                       iproc,
-                                                      KALYPSSO_COMM_GHOST_EXCHANGE_TAG);
+                                                      tag);
 
       num_recv++;
     }
@@ -274,7 +280,7 @@ MeshGhostsExchangerMaskedData<dim, T, device_t>::do_mpi_send_recv(size_t num_var
         m_par_env.comm().MPI_Isend(m_send.data() + offset_elements_in_proc,
                                    static_cast<int>(num_elements_in_proc),
                                    iproc,
-                                   KALYPSSO_COMM_GHOST_EXCHANGE_TAG);
+                                   tag);
 
       num_send++;
     }
