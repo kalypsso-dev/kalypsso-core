@@ -18,6 +18,10 @@ namespace kalypsso
 enum kalypsso_comm_tag
 {
   KALYPSSO_COMM_MESH_PARTITIONER_TAG = P4EST_COMM_TAG_LAST + 1,
+  //! Base of a tag range: bit masks are exchanged with this tag + i_mask
+  //! (MirrorAndGhostBitMaskArray::exchange_all_masks), and masked ghost data with this tag +
+  //! num_bit_mask() + i_mask (MeshGhostsExchangerMaskedData::do_mpi_send_recv), so that both
+  //! message families stay distinguishable even if their exchanges overlap.
   KALYPSSO_COMM_GHOST_EXCHANGE_TAG = P4EST_COMM_TAG_LAST + 2,
 };
 

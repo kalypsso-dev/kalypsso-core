@@ -142,7 +142,10 @@ public:
 
   // =========================================================================
   // =========================================================================
-  //! actually perform MPI comm to send and receive ghost quadrant userdata
+  //! actually perform MPI comm to send and receive ghost quadrant userdata.
+  //!
+  //! Messages are tagged beyond the bit mask exchange tag range (see kalypsso_comm_config.h),
+  //! so that mask and masked-data messages can never be mismatched.
   void
   do_mpi_send_recv(size_t num_vars, size_t mask_id);
 
