@@ -302,6 +302,7 @@ public:
     total += m_local_offsets_view.allocated_size_in_bytes();
     total += m_global_offsets_view.allocated_size_in_bytes();
     total += m_neighbor_octant_ids_view.allocated_size_in_bytes();
+    total += m_quadrant_owner.allocated_size_in_bytes();
     return total;
   }
 
