@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 kalypsso-core authors
+/// SPDX-FileCopyrightText: 2026 kalypsso-core authors
 //
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
@@ -144,7 +144,7 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update(
 
   m_active_neighbors.resize(total_number_of_neighbors);
 
-  const auto global_offsets = mirror_connectivity.global_offsets();
+  //const auto global_offsets = mirror_connectivity.global_offsets();
   const auto mirror_owner = mirror_connectivity.quadrant_owner();
 
   const auto amr_mesh_info = mesh_map.get_amr_mesh_info();
@@ -159,10 +159,6 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update(
     "compute active neighbor flags",
     Kokkos::RangePolicy<exec_space>(0, total_number_of_neighbors),
     KOKKOS_LAMBDA(const size_t index) {
-      // mapping is index = neighbor_index + NEIGHBOR_STENCIL_SIZE * mirror_id
-      // const auto mirror_id = index / NEIGHBOR_STENCIL_SIZE;
-      // const auto neighbor_index = index - mirror_id * NEIGHBOR_STENCIL_SIZE;
-
       const auto mirror_id = mirror_owner(index);
 
       // const auto global_offset = global_offsets(mirror_id);
