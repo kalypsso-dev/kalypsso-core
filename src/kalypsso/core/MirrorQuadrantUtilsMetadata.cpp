@@ -110,6 +110,11 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update_mirror_global_indexes(
       }
       else
       {
+        // a mirror quadrant is locally owned by definition, so its key must be present in the
+        // hashmap (owned and ghost quadrants)
+        KOKKOS_ASSERT(false &&
+                      "[MirrorQuadrantUtilsMetadata::update_mirror_global_indexes] mirror key "
+                      "not found in the hashmap.");
         // printf("[MirrorQuadrantUtilsMetadata::update_mirror_global_indexes] Invalid mirror key
         // !\n");
       }
