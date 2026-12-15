@@ -188,7 +188,7 @@ template <size_t dim, typename device_t>
 void
 MirrorAndGhostBitMaskArray<dim, device_t>::update_mask(
   InternalToken,
-  MeshMap<dim, device_t> &                           mesh_map,
+  MeshMap<dim, device_t> const &                     mesh_map,
   MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
   NeighborConnectivity<dim, device_t> const &        mirror_connectivity,
   size_t                                             mask_id)
@@ -503,7 +503,7 @@ MirrorAndGhostBitMaskArray<dim, device_t>::register_mirror_bit_mask(
 template <size_t dim, typename device_t>
 void
 MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
-  MeshMap<dim, device_t> &                           mesh_map,
+  MeshMap<dim, device_t> const &                     mesh_map,
   AMRmesh<dim> const &                               amr_mesh,
   MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_quad_metadata,
   NeighborConnectivity<dim, device_t> const &        mirror_connectivity)
@@ -533,7 +533,7 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_all_masks(
   // 4. MPI exchange
   exchange_all_masks(amr_mesh);
 
-  // 5. compute mask byte offsets that will be used to pack/unpack MPI message with user data
+  // 5. compute element offsets into the packed MPI messages, used to pack/unpack user data
   update_mask_byte_offsets(InternalToken{});
 
   // 6. update number of elements per mask
