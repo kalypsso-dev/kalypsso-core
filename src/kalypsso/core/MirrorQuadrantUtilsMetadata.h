@@ -32,7 +32,7 @@ namespace core
 namespace utils
 {
 
-//! convert direction to flat index (between 0 and NEIGHBOR_STENCIL_SIZE-1). 2d version
+//! convert direction to flat index (between 0 and 3*3-1=8). 2d version
 KOKKOS_INLINE_FUNCTION auto
 direction_to_flat_index(int32_t dir_x, int32_t dir_y) -> size_t
 {
@@ -44,7 +44,7 @@ direction_to_flat_index(int32_t dir_x, int32_t dir_y) -> size_t
   return static_cast<size_t>((dir_x + 1) + 3 * (dir_y + 1));
 }
 
-//! convert direction to flat index (between 0 and NEIGHBOR_STENCIL_SIZE-1). 3d version
+//! convert direction to flat index (between 0 and 3*3*3-1=26). 3d version
 KOKKOS_INLINE_FUNCTION auto
 direction_to_flat_index(int32_t dir_x, int32_t dir_y, int32_t dir_z) -> size_t
 {
@@ -58,7 +58,7 @@ direction_to_flat_index(int32_t dir_x, int32_t dir_y, int32_t dir_z) -> size_t
   return static_cast<size_t>((dir_x + 1) + 3 * (dir_y + 1) + 9 * (dir_z + 1));
 }
 
-//! convert direction to flat index (between 0 and NEIGHBOR_STENCIL_SIZE-1)
+//! convert direction to flat index
 template <size_t dim>
 KOKKOS_INLINE_FUNCTION auto
 direction_to_flat_index(shift_t<dim> const & dir) -> size_t
@@ -77,9 +77,6 @@ direction_to_flat_index(shift_t<dim> const & dir) -> size_t
 KOKKOS_INLINE_FUNCTION void
 flat_index_to_direction(int32_t flatindex, int32_t & dir_x, int32_t & dir_y)
 {
-  // KOKKOS_ASSERT((flatindex >= 0) && "Invalid value for flatindex");
-  // KOKKOS_ASSERT((flatindex < NEIGHBOR_STENCIL_SIZE) && "Invalid value for flatindex");
-
   dir_y = flatindex / 3;
   dir_x = flatindex - 3 * dir_y;
 
@@ -91,9 +88,6 @@ flat_index_to_direction(int32_t flatindex, int32_t & dir_x, int32_t & dir_y)
 KOKKOS_INLINE_FUNCTION void
 flat_index_to_direction(int32_t flatindex, int32_t & dir_x, int32_t & dir_y, int32_t & dir_z)
 {
-  // KOKKOS_ASSERT((flatindex >= 0) && "Invalid value for flatindex");
-  // KOKKOS_ASSERT((flatindex < NEIGHBOR_STENCIL_SIZE) && "Invalid value for flatindex");
-
   dir_z = flatindex / 9;
   int32_t tmp = flatindex - 9 * dir_z;
 
