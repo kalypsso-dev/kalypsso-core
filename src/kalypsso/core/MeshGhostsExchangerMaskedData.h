@@ -35,16 +35,18 @@ namespace kalypsso
  *
  * Main functions:
  *
- * - make sure p4est_ghost is up to date
- * - make the ghost array is properly allocated/sized
- * - pack data from mirror quadrant into send buffer
- * - prepare receive buffer sized upon the number of ghost quadrant
- * - perform all MPI comm (either a collective version using MPI_Alltoallv or a
- *   point-to-version)
- * - unpack the receive buffer into ghost data array
+ * - resize the send and receive buffers according to the number of masked elements to exchange
+ * - pack data from mirror quadrants into the send buffer (masked cells only)
+ * - perform the MPI exchange with non-blocking point-to-point messages (MPI_Isend/MPI_Irecv)
+ * - unpack the receive buffer into ghost quadrants (masked cells only)
+ *
+ * Prerequisite: the mirror/ghost bit mask array and the mirror quadrant metadata must be
+ * up-to-date, i.e. AMRManager::refresh_mirror_and_ghost_metadata() must have been called after
+ * any mesh change; they provide the per-mask element counts and offsets that drive buffer
+ * sizing, packing and MPI message segmentation.
  *
  * Implementation note:
- * we some follow original `p4est_ghost_exchange_custom_begin` but packing / unpacking is done on
+ * we follow original `p4est_ghost_exchange_custom_begin` but packing / unpacking is done on
  * device, and we require our MPI implementation to be device-aware (i.e. cuda-aware or hip-aware
  * when using GPU's).
  *
@@ -112,18 +114,20 @@ public:
   // =========================================================================
   //! pack mirror data into send buffer (device function) - block (cell-center) version.
   //!
-  //! implementation use array of orchard key (mirror quads) to address userdata and copy data into
-  //! send buffer.
+  //! implementation uses the local quadrant index of each mirror quadrant
+  //! (MirrorQuadrantUtilsMetadata::mirror_global_indexes) to address userdata, and compact copies
+  //! the masked cells into the send buffer.
   //!
-  //! \param[in] userdata is supposed to be of size (forest->local_num_quadrants +
-  //!            ghost->ghosts>elem_count)
+  //! \param[in] userdata_block is supposed to be of size (forest->local_num_quadrants +
+  //!            ghost->ghosts->elem_count)
   //!
-  //! IMPORTANT NOTE: remember that orchard keys in mirror array are sorted first by MPI processor
-  //! to send to and secondly by Morton order.
+  //! IMPORTANT NOTE: remember that mirror quadrants are sorted first by MPI processor to send to
+  //! and secondly by Morton order; a single contiguous message can then be sent per target MPI
+  //! process.
   //!
-  //! make sure that MeshMap object is up-to-date before using this; we need the unordered map
-  //! (orchard keys, index) to be valid, i.e. calling MeshMap::fill_map is necessary after any mesh
-  //! changes (p4est_balance, p4est_partition)
+  //! make sure that the mirror/ghost bit mask array and the mirror quadrant metadata are
+  //! up-to-date before using this (see class prerequisite); they provide the bit masks, the packed
+  //! element offsets and the mirror quadrant indexes driving the packing.
   void
   pack_mirror_data(DataArrayBlock_t const & userdata_block, size_t mask_id);
 
@@ -131,10 +135,11 @@ public:
   // =========================================================================
   //! unpack received data (recv buffer) into ghost data (cell-center block).
   //!
-  //! we will fill all ghost quadrant data, i.e. from index forest->local_num_quad
-  //! to index forest->local_num_quadrants + ghost->ghosts>elem_count
+  //! we only fill ghost cells selected by the mask, i.e. within quadrants from index
+  //! forest->local_num_quadrants to index forest->local_num_quadrants +
+  //! ghost->ghosts->elem_count
   //!
-  //! \param[in] userdata is supposed to be of size (forest->local_num_quadrants +
+  //! \param[in] userdata_block is supposed to be of size (forest->local_num_quadrants +
   //!            ghost->ghosts->elem_count)
   //!
   void
