@@ -12,11 +12,9 @@
 #include <kalypsso/core/kokkos_shared.h>
 #include <kalypsso/core/kalypsso_data_container.h> // for DataArray, DataArrayHost
 
-#include <kalypsso/utils/config/ConfigMap.h>
 #include <kalypsso/utils/mpi/ParallelEnv.h>
 
 #include <kalypsso/core/AMRmesh.h>
-#include <kalypsso/core/MeshMap.h> // for orchard_key_view_t and amr_map_t
 #include <kalypsso/core/orchard_key_base.h>
 #include <kalypsso/core/MirrorAndGhostBitMaskArray.h>
 #include <kalypsso/core/MirrorQuadrantUtilsMetadata.h>
@@ -76,17 +74,12 @@ public:
   // =========================================================================
   //! constructor
   MeshGhostsExchangerMaskedData(
-    const ConfigMap &                                        config_map,
     const ParallelEnv &                                      par_env,
-    AMRmesh<dim> &                                           amr_mesh,
-    MeshMap<dim, device_t> &                                 mesh_map,
+    AMRmesh<dim> const &                                     amr_mesh,
     core::MirrorAndGhostBitMaskArray<dim, device_t> &        mirror_and_ghost_bit_mask_array,
     core::MirrorQuadrantUtilsMetadata<dim, device_t> const & mirror_metadata)
-    : m_config_map(config_map)
-    , m_par_env(par_env)
-    , m_par_env_dev(par_env)
+    : m_par_env(par_env)
     , m_amr_mesh(amr_mesh)
-    , m_mesh_map(mesh_map)
     , m_send("MeshGhostsExchangerMaskedData - send buffer", 0)
     , m_recv("MeshGhostsExchangerMaskedData - recv buffer", 0)
     , m_mirror_and_ghost_bit_mask_array(mirror_and_ghost_bit_mask_array)
@@ -166,20 +159,11 @@ public:
   exchange(DataArrayBlock_t userdata_block, size_t mask_id);
 
 protected:
-  //! config map (input parameter)
-  const ConfigMap & m_config_map;
-
   //! parallel environment
   const ParallelEnv & m_par_env;
 
-  //! parallel environment
-  ParallelEnvDevice m_par_env_dev;
-
-  //! AMRmesh reference object, mostly for accessing p4est ghost object
-  AMRmesh<dim> & m_amr_mesh;
-
-  //! a MeshMap object so that we can extract the orchard keys as a kokkos view or unordered map
-  MeshMap<dim, device_t> & m_mesh_map;
+  //! AMRmesh reference object, used to query local_num_quadrants() (ghost indexing)
+  AMRmesh<dim> const & m_amr_mesh;
 
   //! storage buffer for send message
   comm_buffer_t m_send;

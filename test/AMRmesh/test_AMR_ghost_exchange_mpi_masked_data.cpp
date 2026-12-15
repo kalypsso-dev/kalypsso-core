@@ -153,12 +153,7 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
     // create the main object doing MPI comm to exchange ghost data
     MeshGhostsExchangerMaskedData<dim, real_t, device_t> mesh_ghosts_exchanger(
-      config_map,
-      par_env,
-      amr_mesh,
-      *mesh_map,
-      mirror_bit_mask_array,
-      mirror_quadrant_utils_metadata);
+      par_env, amr_mesh, mirror_bit_mask_array, mirror_quadrant_utils_metadata);
 
 
     MPI_Barrier(par_env.mpi_comm());
