@@ -690,6 +690,13 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_mask_byte_offsets(InternalToke
     },
     total_mirror_elements);
 
+  // on empty mirror mask storage (no mirrors) the scan lambda never runs: write the sentinel
+  // offset explicitly
+  if (total_size[BitMask::MIRROR] == 0)
+  {
+    Kokkos::deep_copy(m_storage_mirror_byte_offsets.logical_view(), 0);
+  }
+
   size_t total_ghost_elements = 0;
   Kokkos::parallel_scan(
     "ComputeOffsets on ghost",
@@ -710,6 +717,13 @@ MirrorAndGhostBitMaskArray<dim, device_t>::update_mask_byte_offsets(InternalToke
       update += count;
     },
     total_ghost_elements);
+
+  // on empty ghost mask storage (no ghosts) the scan lambda never runs: write the sentinel
+  // offset explicitly
+  if (total_size[BitMask::GHOST] == 0)
+  {
+    Kokkos::deep_copy(m_storage_ghost_byte_offsets.logical_view(), 0);
+  }
 
 } // MirrorAndGhostBitMaskArray<dim, device_t>::update_mask_byte_offsets
 
