@@ -481,8 +481,9 @@ MeshMap<dim, device_t>::update_hashmap(bool on_device)
       });
 
     //! 3. download hash map to host
-    m_amr_hashmap_host.rehash(static_cast<uint32_t>(total_num_quads));
-    Kokkos::deep_copy(m_amr_hashmap_host, m_amr_hashmap);
+    // m_amr_hashmap_host.rehash(static_cast<uint32_t>(total_num_quads));
+    //  Kokkos::deep_copy(m_amr_hashmap_host, m_amr_hashmap);
+    m_amr_hashmap_host.create_copy_view(m_amr_hashmap);
   }
   else
   {
@@ -500,8 +501,9 @@ MeshMap<dim, device_t>::update_hashmap(bool on_device)
       });
 
     //! 3. upload hash map on device
-    m_amr_hashmap.rehash(static_cast<uint32_t>(total_num_quads));
-    Kokkos::deep_copy(m_amr_hashmap, m_amr_hashmap_host);
+    // m_amr_hashmap.rehash(static_cast<uint32_t>(total_num_quads));
+    // Kokkos::deep_copy(m_amr_hashmap, m_amr_hashmap_host);
+    m_amr_hashmap.create_copy_view(m_amr_hashmap_host);
   }
 } // MeshMap<dim, device_t>::update_hashmap
 
@@ -630,8 +632,9 @@ MeshMap<dim, device_t>::update_hashmap_serial(/*const*/ forest_t<dim> * forest,
   if (amr_hashmap_host.failed_insert() and m_par_env.rank() == 0)
     printf("[MeshMap] Something went wrong in fill the hash table)\n");
 
-  m_amr_hashmap.rehash(static_cast<uint32_t>(total_num_quads));
-  Kokkos::deep_copy(m_amr_hashmap, amr_hashmap_host);
+  // m_amr_hashmap.rehash(static_cast<uint32_t>(total_num_quads));
+  // Kokkos::deep_copy(m_amr_hashmap, amr_hashmap_host);
+  m_amr_hashmap.create_copy_view(amr_hashmap_host);
 
 } // MeshMap<dim, device_t>::update_hashmap_serial
 
