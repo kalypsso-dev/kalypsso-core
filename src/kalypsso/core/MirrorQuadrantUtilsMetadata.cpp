@@ -144,7 +144,7 @@ MirrorQuadrantUtilsMetadata<dim, device_t>::update(
 
   m_active_neighbors.resize(total_number_of_neighbors);
 
-  //const auto global_offsets = mirror_connectivity.global_offsets();
+  // const auto global_offsets = mirror_connectivity.global_offsets();
   const auto mirror_owner = mirror_connectivity.quadrant_owner();
 
   const auto amr_mesh_info = mesh_map.get_amr_mesh_info();
