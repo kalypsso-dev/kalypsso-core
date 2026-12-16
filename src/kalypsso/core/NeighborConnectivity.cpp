@@ -128,9 +128,9 @@ NeighborConnectivity<dim, device_t>::report(ParallelEnv const & par_env, std::st
                 num_quadrants_neighbors_max)
 
   const real_t num_neigh_per_quad =
-    num_quadrants > 0 ? static_cast<real_t>(num_quadrants_neighbors) /
-                          static_cast<real_t>(num_quadrants)
-                      : ZERO_F;
+    num_quadrants > 0
+      ? static_cast<real_t>(num_quadrants_neighbors) / static_cast<real_t>(num_quadrants)
+      : ZERO_F;
   real_t num_neigh_per_quad_min = ZERO_F;
   real_t num_neigh_per_quad_sum = ZERO_F;
   real_t num_neigh_per_quad_max = ZERO_F;
