@@ -498,9 +498,12 @@ public:
   {
     KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
-    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR] <
-                    m_storage_mirror.size() &&
-                  "Invalid storage size (mirror)");
+    if (m_storage_mirror.size())
+    {
+      KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR] <
+                      m_storage_mirror.size() &&
+                    "Invalid storage size (mirror)");
+    }
 
     KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::MIRROR] +
                       m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::MIRROR] <=
@@ -543,9 +546,12 @@ public:
   {
     KOKKOS_ASSERT((bit_mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
-    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST] <
-                    m_storage_ghost.size() &&
-                  "Invalid storage size (mirror)");
+    if (m_storage_ghost.size())
+    {
+      KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST] <
+                      m_storage_ghost.size() &&
+                    "Invalid storage size (mirror)");
+    }
 
     KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(bit_mask_id).offset[BitMask::GHOST] +
                       m_mirror_bit_mask_configs_host(bit_mask_id).size[BitMask::GHOST] <=
@@ -590,9 +596,12 @@ public:
   {
     KOKKOS_ASSERT((mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
-    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::MIRROR] <
-                    m_storage_mirror.size() &&
-                  "Invalid storage size (mirror)");
+    if (m_storage_mirror.size() > 0)
+    {
+      KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::MIRROR] <
+                      m_storage_mirror.size() &&
+                    "Invalid storage size (mirror)");
+    }
 
     KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::MIRROR] +
                       m_mirror_bit_mask_configs_host(mask_id).size[BitMask::MIRROR] <=
@@ -617,9 +626,12 @@ public:
   {
     KOKKOS_ASSERT((mask_id < m_num_bit_mask) && "Invalid value for bit_mask_id");
 
-    KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::GHOST] <
-                    m_storage_ghost.size() &&
-                  "Invalid storage size (ghost)");
+    if (m_storage_ghost.size() > 0)
+    {
+      KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::GHOST] <
+                      m_storage_ghost.size() &&
+                    "Invalid storage size (ghost)");
+    }
 
     KOKKOS_ASSERT(m_mirror_bit_mask_configs_host(mask_id).offset[BitMask::GHOST] +
                       m_mirror_bit_mask_configs_host(mask_id).size[BitMask::GHOST] <=
