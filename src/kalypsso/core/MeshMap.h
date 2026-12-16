@@ -234,8 +234,9 @@ public:
   hashmap_clone()
   {
     amr_hashmap_t clone;
-    clone.rehash(m_amr_hashmap.capacity());
-    Kokkos::deep_copy(clone, m_amr_hashmap);
+    // clone.rehash(m_amr_hashmap.capacity());
+    // Kokkos::deep_copy(clone, m_amr_hashmap);
+    clone.create_copy_view(m_amr_hashmap);
     return clone;
     // return KokkosExt::clone_unordered_map(m_amr_hashmap);
   }
