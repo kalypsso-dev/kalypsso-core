@@ -94,9 +94,9 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
   {
     auto neighbor_connectivity =
-      core::NeighborConnectivity<dim, device_t>(par_env, *mesh_map, brick_sizes, is_brick_periodic);
+      core::NeighborConnectivity<dim, device_t>(par_env, brick_sizes, is_brick_periodic);
 
-    core::NeighborConnectivity<dim, device_t>::refresh(neighbor_connectivity, orchard_keys_mirror);
+    core::NeighborConnectivity<dim, device_t>::refresh(neighbor_connectivity, *mesh_map);
 
     const auto global_offsets = neighbor_connectivity.global_offsets();
     const auto local_offsets_view = neighbor_connectivity.local_offsets_view();

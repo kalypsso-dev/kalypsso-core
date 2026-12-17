@@ -33,7 +33,6 @@ AMRManager<dim, device_t>::AMRManager(ParallelEnv const & par_env, ConfigMap con
   , m_amr_context(0)
 #ifdef KALYPSSO_CORE_USE_MPI
   , m_mirror_connectivity(par_env,
-                          *m_mesh_map,
                           get_brick_sizes<dim>(config_map),
                           get_brick_periodicity<dim>(config_map))
   , m_mirror_metadata(par_env)
@@ -178,10 +177,8 @@ AMRManager<dim, device_t>::refresh_mirror_and_ghost_metadata()
 #ifdef KALYPSSO_CORE_USE_MPI
   KALYPSSO_PROFILING_REGION_HOST(m_profiling_mgr, AMR_CYCLE_REFRESH_MIRROR_AND_GHOST);
 
-  const auto orchard_keys_mirror = m_mesh_map->mirror_orchard_keys();
-
   // update/refresh mirror quadrant neighborhood connectivity
-  NeighborConnectivity<dim, device_t>::refresh(m_mirror_connectivity, orchard_keys_mirror);
+  NeighborConnectivity<dim, device_t>::refresh(m_mirror_connectivity, *m_mesh_map);
 
   // update mirror metadata
   m_mirror_metadata.update(*m_mesh_map, m_mesh, m_mirror_connectivity, m_config_map);

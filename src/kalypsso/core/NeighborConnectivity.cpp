@@ -17,11 +17,12 @@ namespace core
 // ====================================================================
 template <size_t dim, typename device_t>
 void
-NeighborConnectivity<dim, device_t>::refresh(NeighborConnectivity &     neighbor_connectivity,
-                                             orchard_key_view_t const & orchard_keys_device)
+NeighborConnectivity<dim, device_t>::refresh(NeighborConnectivity &         neighbor_connectivity,
+                                             MeshMap<dim, device_t> const & mesh_map)
 {
 
-  neighbor_connectivity.set_keys_and_resize(orchard_keys_device);
+  neighbor_connectivity.m_amr_hashmap_device = mesh_map.hashmap();
+  neighbor_connectivity.set_keys_and_resize(mesh_map.mirror_orchard_keys());
 
   Kokkos::parallel_for(
     "kalypsso::core::NeighborConnectivity::TagCountNeighbors",
