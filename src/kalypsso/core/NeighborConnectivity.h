@@ -123,8 +123,10 @@ private:
   ParallelEnvDevice m_par_env;
 
   //! AMR unordered map which maps orchard keys to quadrant number for all key in the mesh
-  //! (owned quadrants and ghost quadrants)
-  amr_hashmap_t const & m_amr_hashmap_device;
+  //! (owned quadrants and ghost quadrants).
+  //! This is a snapshot of MeshMap's hashmap; it must be refreshed together with orchard keys
+  //! because MeshMap::update_hashmap() rehashes the map and reallocates its underlying views.
+  amr_hashmap_t m_amr_hashmap_device;
 
   //! list of orchard key of the mesh (will change when calling refresh)
   orchard_key_view_t m_orchard_keys_device;
@@ -163,19 +165,16 @@ public:
    * Constructor.
    *
    * \param[in] par_env parallel environment
-   * \param[in] amr_hashmap unordered map from orchard key to memory index for owned and ghost
-   *            quadrants
    * \param[in] brick_sizes is an array of p4est brick connectivity sizes (number of trees in
    *            each dimension)
    * \param[in] is_brick_periodic array of boolean value indicating if the p4est
    *            brick connectivity is periodic in the given dimension
    */
-  NeighborConnectivity(ParallelEnv const &            par_env,
-                       MeshMap<dim, device_t> const & mesh_map,
-                       brick_size_t<dim>              brick_sizes,
-                       Kokkos::Array<bool, dim>       is_brick_periodic)
+  NeighborConnectivity(ParallelEnv const &      par_env,
+                       brick_size_t<dim>        brick_sizes,
+                       Kokkos::Array<bool, dim> is_brick_periodic)
     : m_par_env(par_env)
-    , m_amr_hashmap_device(mesh_map.hashmap())
+    , m_amr_hashmap_device()
     , m_orchard_keys_device("orchard keys", 0)
     , m_brick_sizes(brick_sizes)
     , m_is_brick_periodic(is_brick_periodic)
@@ -188,10 +187,19 @@ public:
 
   // ==============================================================
   // ==============================================================
-  //! Refresh neighbor connectivity
+  /**
+   * Refresh neighbor connectivity from MeshMap.
+   *
+   * Mirror orchard keys and AMR hashmap are both copied from mesh_map so that the connectivity
+   * always refers to up-to-date views, especially after MeshMap::update_hashmap() rehashed the
+   * map.
+   *
+   * \param[in,out] neighbor_connectivity connectivity object to refresh
+   * \param[in] mesh_map provides mirror orchard keys and AMR hashmap
+   */
   static void
-  refresh(NeighborConnectivity &     neighbor_connectivity,
-          orchard_key_view_t const & orchard_keys_device);
+  refresh(NeighborConnectivity &         neighbor_connectivity,
+          MeshMap<dim, device_t> const & mesh_map);
 
   // =========================================================================
   // =========================================================================

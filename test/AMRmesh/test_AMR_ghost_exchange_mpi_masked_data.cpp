@@ -121,14 +121,11 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
   //
   {
 
-    // create array of orchard keys for mirror quadrants
-    auto orchard_keys_mirror = mesh_map->mirror_orchard_keys();
-
     auto mirror_quadrant_utils_metadata = core::MirrorQuadrantUtilsMetadata<dim, device_t>(par_env);
 
     auto neighbor_connectivity =
-      core::NeighborConnectivity<dim, device_t>(par_env, *mesh_map, brick_sizes, is_brick_periodic);
-    core::NeighborConnectivity<dim, device_t>::refresh(neighbor_connectivity, orchard_keys_mirror);
+      core::NeighborConnectivity<dim, device_t>(par_env, brick_sizes, is_brick_periodic);
+    core::NeighborConnectivity<dim, device_t>::refresh(neighbor_connectivity, *mesh_map);
 
     mirror_quadrant_utils_metadata.update(*mesh_map, amr_mesh, neighbor_connectivity, config_map);
 
