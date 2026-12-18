@@ -198,8 +198,7 @@ public:
    * \param[in] mesh_map provides mirror orchard keys and AMR hashmap
    */
   static void
-  refresh(NeighborConnectivity &         neighbor_connectivity,
-          MeshMap<dim, device_t> const & mesh_map);
+  refresh(NeighborConnectivity & neighbor_connectivity, MeshMap<dim, device_t> const & mesh_map);
 
   // =========================================================================
   // =========================================================================
