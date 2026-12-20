@@ -129,6 +129,8 @@ add_library(
   HDF5_IO_common.h
   HDF5_Xdmf_Writer.h
   HDF5_Xdmf_Writer_legacy.h
+  HTGWriter.cpp
+  HTGWriter.h
   HydroParams.cpp
   HydroParams.h
   init_func.h
