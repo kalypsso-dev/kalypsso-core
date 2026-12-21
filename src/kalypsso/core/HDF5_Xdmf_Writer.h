@@ -96,10 +96,9 @@ public:
    * that contains a collection of all the files that are to be written
    * next as a `Temporal` Collection.
    *
-   * \param[in] config_map to access parameters settings
    * \param[in] par_env is the parallel environment (to access MPI_Comm)
-   * \param[in] keys is a Kokkos::View of orchard keys
-   * \param[in] amr_mesh_info access number of owned, MPI ghosts and outside quadrants
+   * \param[in] config_map to access parameters settings
+   * \param[in] mesh_map to get access to orchard keys (as kokkos view) and amr_mesh_info
    * \param[in] xdmf_main_suffix is a string used to create filename for main xdmf file
    *
    */
