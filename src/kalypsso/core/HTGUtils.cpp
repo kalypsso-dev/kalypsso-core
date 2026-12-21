@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 /**
- * \file HTGWriter.cpp
+ * \file HTGUtils.cpp
  */
-#include <kalypsso/core/HTGWriter.h>
+#include <kalypsso/core/HTGUtils.h>
 
 namespace kalypsso
 {
