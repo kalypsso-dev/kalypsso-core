@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 /**
- * \file HTGWriter.h
+ * \file HTGUtils.h
  *
  * HTG is acronym for HyperTreeeGrid, a specialized data structure used in VTK/Paraview to represent
  * tree-based AMR grids. Here we provide a writer using the VTKHDF file format to dump kalypsso
@@ -20,8 +20,8 @@
  * - https://www.kitware.com/hypertreegrid-in-vtk-an-introduction/
  * - https://docs.vtk.org/en/latest/vtk_file_formats/vtkhdf_file_format/vtkhdf_specifications.html
  */
-#ifndef KALYPSSO_CORE_HTGWRITER_H_
-#define KALYPSSO_CORE_HTGWRITER_H_
+#ifndef KALYPSSO_CORE_HTGUTILS_H_
+#define KALYPSSO_CORE_HTGUTILS_H_
 
 #include <kalypsso/core/kalypsso_core_config.h>
 #include <kalypsso/core/kokkos_shared.h>
@@ -305,4 +305,4 @@ write_vtkhdf_metadata_from_skeleton(
 
 } // namespace kalypsso
 
-#endif // KALYPSSO_CORE_HTGWRITER_H_
+#endif // KALYPSSO_CORE_HTGUTILS_H_
