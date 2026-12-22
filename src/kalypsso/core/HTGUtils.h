@@ -32,8 +32,12 @@
 #include <kalypsso/core/AMRMeshInfo.h>
 #include <kalypsso/utils/mpi/ParallelEnv.h>
 #include <kalypsso/utils/p4est/p4est_wrapper.h>
+
 #ifdef KALYPSSO_CORE_USE_HDF5
-#  include <hdf5.h>
+#  include <highfive/H5File.hpp>
+#  include <highfive/H5DataSet.hpp>
+#  include <highfive/H5DataSpace.hpp>
+#  include <highfive/H5PropertyList.hpp>
 #endif // KALYPSSO_CORE_USE_HDF5
 
 namespace kalypsso
@@ -192,44 +196,38 @@ struct HTGUtils
 // =========================================================================================
 // HDF5 utils
 // =========================================================================================
+template <typename T>
 void
-write_h5_parallel_raw(hid_t        loc_id,
-                      const char * name,
-                      hid_t        h5_type,
-                      const void * data_ptr,
-                      hsize_t      local_count,
-                      hid_t        xfer_plist,
-                      MPI_Comm     comm);
+write_h5_parallel(HighFive::Group &                   group,
+                  std::string const &                 name,
+                  std::vector<T> const &              data,
+                  HighFive::DataTransferProps const & xfer_props,
+                  MPI_Comm                            comm)
+{
+  int rank = 0;
+  MPI_Comm_rank(comm, &rank);
 
-void
-write_h5_parallel_int64(hid_t                        loc_id,
-                        const char *                 name,
-                        const std::vector<int64_t> & data,
-                        hid_t                        xfer,
-                        MPI_Comm                     comm);
+  size_t local_count = data.size();
+  size_t global_count = 0;
+  size_t offset = 0;
 
-void
-write_h5_parallel_uint8(hid_t                        loc_id,
-                        const char *                 name,
-                        const std::vector<uint8_t> & data,
-                        hid_t                        xfer,
-                        MPI_Comm                     comm);
+  MPI_Allreduce(&local_count, &global_count, 1, MPI_UNSIGNED_LONG_LONG, MPI_SUM, comm);
+  MPI_Exscan(&local_count, &offset, 1, MPI_UNSIGNED_LONG_LONG, MPI_SUM, comm);
+  if (rank == 0)
+  {
+    offset = 0;
+  }
 
-void
-write_h5_parallel_double(hid_t                       loc_id,
-                         const char *                name,
-                         const std::vector<double> & data,
-                         hid_t                       xfer,
-                         MPI_Comm                    comm);
+  // Globl DataSpace creation
+  HighFive::DataSpace filespace({ global_count });
 
-void
-write_h5_attr_int64_array(hid_t obj_id, const char * name, const std::vector<int64_t> & vals);
+  // DataSet creation
+  HighFive::DataSet dataset = group.createDataSet<T>(name, filespace);
 
-void
-write_h5_attr_scalar_int64(hid_t obj_id, const char * name, int64_t val);
+  // hyperslab selection and write
+  dataset.select({ offset }, { local_count }).write_raw(data, xfer_props);
 
-void
-write_h5_attr_string(hid_t obj_id, const char * name, const std::string & str);
+} // write_h5_parallel
 
 // =========================================================================================
 // =========================================================================================
@@ -241,20 +239,24 @@ write_vtkhdf_metadata_from_skeleton(
   std::vector<std::pair<std::string, std::vector<double>>> const & cell_fields,
   MPI_Comm                                                         comm)
 {
-  hid_t fapl_id = H5Pcreate(H5P_FILE_ACCESS);
-  H5Pset_fapl_mpio(fapl_id, comm, MPI_INFO_NULL);
-  hid_t file_id = H5Fcreate(filename.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, fapl_id);
-  H5Pclose(fapl_id);
+  // 1. open file with MPI-IO
+  HighFive::FileAccessProps fapl;
+  fapl.add(HighFive::MPIOFileAccess{ comm, MPI_INFO_NULL });
+  fapl.add(HighFive::MPIOCollectiveMetadata{});
 
-  hid_t xfer_plist = H5Pcreate(H5P_DATASET_XFER);
-  H5Pset_dxpl_mpio(xfer_plist, H5FD_MPIO_COLLECTIVE);
+  HighFive::File file(filename, HighFive::File::Truncate, fapl);
 
-  hid_t root_group = H5Gcreate2(file_id, "/VTKHDF", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-  write_h5_attr_int64_array(root_group, "Version", { 2, 4 });
-  write_h5_attr_string(root_group, "Type", "HyperTreeGrid");
-  write_h5_attr_scalar_int64(root_group, "BranchFactor", 2);
-  write_h5_attr_scalar_int64(root_group, "TransposedRootIndexing", 0);
-  write_h5_attr_int64_array(root_group, "Dimensions", { skel.nx + 1, skel.ny + 1, skel.nz + 1 });
+  // 2. Configuration of collective IO operations
+  HighFive::DataTransferProps xfer_props;
+  xfer_props.add(HighFive::UseCollectiveIO{});
+
+  HighFive::Group root_group = file.createGroup("/VTKHDF");
+  root_group.createAttribute("Version", std::vector<int64_t>{ 2, 4 });
+  root_group.createAttribute<std::string>("Type", "HyperTreeGrid");
+  root_group.createAttribute<int64_t>("BranchFactor", 2);
+  root_group.createAttribute<int64_t>("TransposedRootIndexing", 0);
+  root_group.createAttribute("Dimensions",
+                             std::vector<int64_t>{ skel.nx + 1, skel.ny + 1, skel.nz + 1 });
 
   std::vector<double> x_coords(skel.nx + 1);
   std::vector<double> y_coords(skel.ny + 1);
@@ -266,38 +268,34 @@ write_vtkhdf_metadata_from_skeleton(
   for (int k = 0; k <= skel.nz; ++k)
     z_coords[k] = static_cast<double>(k);
 
-  write_h5_parallel_double(root_group, "XCoordinates", x_coords, xfer_plist, comm);
-  write_h5_parallel_double(root_group, "YCoordinates", y_coords, xfer_plist, comm);
-  write_h5_parallel_double(root_group, "ZCoordinates", z_coords, xfer_plist, comm);
+  write_h5_parallel<double>(root_group, "XCoordinates", x_coords, xfer_props, comm);
+  write_h5_parallel<double>(root_group, "YCoordinates", y_coords, xfer_props, comm);
+  write_h5_parallel<double>(root_group, "ZCoordinates", z_coords, xfer_props, comm);
 
   std::vector<int64_t> local_num_trees = { static_cast<int64_t>(skel.tree_ids.size()) };
   std::vector<int64_t> local_num_depths = { static_cast<int64_t>(skel.cells_per_depth.size()) };
   std::vector<int64_t> local_num_cells = { static_cast<int64_t>(skel.total_htg_cells) };
   std::vector<int64_t> local_desc_size = { skel.descriptors_num_bits };
 
-  write_h5_parallel_int64(root_group, "NumberOfTrees", local_num_trees, xfer_plist, comm);
-  write_h5_parallel_int64(root_group, "NumberOfDepths", local_num_depths, xfer_plist, comm);
-  write_h5_parallel_int64(root_group, "NumberOfCells", local_num_cells, xfer_plist, comm);
-  write_h5_parallel_int64(root_group, "DescriptorsSize", local_desc_size, xfer_plist, comm);
+  write_h5_parallel<int64_t>(root_group, "NumberOfTrees", local_num_trees, xfer_props, comm);
+  write_h5_parallel<int64_t>(root_group, "NumberOfDepths", local_num_depths, xfer_props, comm);
+  write_h5_parallel<int64_t>(root_group, "NumberOfCells", local_num_cells, xfer_props, comm);
+  write_h5_parallel<int64_t>(root_group, "DescriptorsSize", local_desc_size, xfer_props, comm);
 
-  write_h5_parallel_int64(root_group, "TreeIds", skel.tree_ids, xfer_plist, comm);
-  write_h5_parallel_int64(root_group, "DepthPerTree", skel.depth_per_tree, xfer_plist, comm);
-  write_h5_parallel_int64(
-    root_group, "NumberOfCellsPerTreeDepth", skel.cells_per_depth, xfer_plist, comm);
-  write_h5_parallel_uint8(root_group, "Descriptors", skel.descriptors_packed, xfer_plist, comm);
-  write_h5_parallel_uint8(root_group, "Mask", skel.mask_packed, xfer_plist, comm);
+  write_h5_parallel<int64_t>(root_group, "TreeIds", skel.tree_ids, xfer_props, comm);
+  write_h5_parallel<int64_t>(root_group, "DepthPerTree", skel.depth_per_tree, xfer_props, comm);
+  write_h5_parallel<int64_t>(
+    root_group, "NumberOfCellsPerTreeDepth", skel.cells_per_depth, xfer_props, comm);
+  write_h5_parallel<uint8_t>(root_group, "Descriptors", skel.descriptors_packed, xfer_props, comm);
+  write_h5_parallel<uint8_t>(root_group, "Mask", skel.mask_packed, xfer_props, comm);
 
-  hid_t cell_data_group = H5Gcreate2(root_group, "CellData", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+  HighFive::Group cell_data_group = root_group.createGroup("CellData");
   for (const auto & field : cell_fields)
   {
-    write_h5_parallel_double(cell_data_group, field.first.c_str(), field.second, xfer_plist, comm);
+    write_h5_parallel<double>(cell_data_group, field.first, field.second, xfer_props, comm);
   }
-  H5Gclose(cell_data_group);
 
-  H5Gclose(root_group);
-  H5Pclose(xfer_plist);
-  H5Fclose(file_id);
-}
+} // write_vtkhdf_metadata_from_skeleton
 
 #endif // KALYPSSO_CORE_USE_HDF5
 
