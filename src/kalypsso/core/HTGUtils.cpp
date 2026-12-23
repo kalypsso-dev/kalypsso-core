@@ -62,98 +62,98 @@ HTGUtils<dim, device_t>::build_htg_skeleton(HTGUtils<dim, device_t>::forest_t * 
     if (num_leaves == 0)
       continue;
 
-    const int forest_max_level = tree->maxlevel;
-    const int htg_max_level = forest_max_level + log2_block_size;
+    const int      forest_max_level = tree->maxlevel;
+    const uint32_t htg_max_level = static_cast<uint32_t>(forest_max_level + log2_block_size);
 
-    p4est::topidx_t v0 = forest->connectivity->tree_to_vertex[NB_CHILDREN * t + 0];
-    int             ix = static_cast<int>(std::llround(forest->connectivity->vertices[3 * v0 + 0]));
-    int             iy = static_cast<int>(std::llround(forest->connectivity->vertices[3 * v0 + 1]));
-    int             iz = static_cast<int>(std::llround(forest->connectivity->vertices[3 * v0 + 2]));
+    p4est::topidx_t      v0 = forest->connectivity->tree_to_vertex[NB_CHILDREN * t + 0];
+    std::array<int, dim> tree_ix{};
+    for (size_t d = 0; d < dim; ++d)
+    {
+      tree_ix[d] = static_cast<int>(
+        std::llround(forest->connectivity->vertices[3 * static_cast<size_t>(v0) + d]));
+    }
+
     if constexpr (dim == 2)
     {
-      skel.tree_ids.push_back(static_cast<int64_t>(ix + brick_sizes[IX] * iy));
+      skel.tree_ids.push_back(static_cast<int64_t>(tree_ix[IX] + brick_sizes[IX] * tree_ix[IY]));
     }
     else if constexpr (dim == 3)
     {
-      skel.tree_ids.push_back(
-        static_cast<int64_t>(ix + brick_sizes[IX] * (iy + brick_sizes[IY] * iz)));
+      skel.tree_ids.push_back(static_cast<int64_t>(
+        tree_ix[IX] + brick_sizes[IX] * (tree_ix[IY] + brick_sizes[IY] * tree_ix[IZ])));
     }
     skel.depth_per_tree.push_back(htg_max_level + 1);
 
-    using CoordKey2D = std::tuple<p4est::qcoord_t, p4est::qcoord_t>;
-    using CoordKey3D = std::tuple<p4est::qcoord_t, p4est::qcoord_t, p4est::qcoord_t>;
-    using CoordKey_t = std::conditional_t<dim == 2, CoordKey2D, CoordKey3D>;
+    using CoordKey_t = Kokkos::Array<p4est::qcoord_t, dim>;
 
-    std::vector<std::vector<CoordKey_t>> active_nodes(forest_max_level + 1);
-    std::vector<std::vector<bool>>       is_internal(forest_max_level + 1);
-    std::vector<std::vector<size_t>>     global_leaf_at_node(forest_max_level + 1);
+    std::vector<std::vector<CoordKey_t>> active_nodes(static_cast<size_t>(forest_max_level) + 1);
+    std::vector<std::vector<bool>>       is_internal(static_cast<size_t>(forest_max_level) + 1);
+    std::vector<std::vector<size_t>> global_leaf_at_node(static_cast<size_t>(forest_max_level) + 1);
 
-    std::vector<CoordKey_t> last_ancestor(forest_max_level + 1);
-    std::vector<bool>       has_last(forest_max_level + 1, false);
+    std::vector<CoordKey_t> last_ancestor(static_cast<size_t>(forest_max_level) + 1);
+    std::vector<bool>       has_last(static_cast<size_t>(forest_max_level + 1), false);
 
     for (size_t i = 0; i < num_leaves; ++i)
     {
       const quadrant_t * q = p4est::Wrapper<dim>::quadrant_array_index(&tree->quadrants, i);
-      const int          q_level = q->level;
+      const size_t       q_level = static_cast<size_t>(q->level);
+      size_t             g_leaf = leaf_global_counter + i;
 
-      for (int l = 0; l <= q_level; ++l)
+      for (size_t level = 0; level <= q_level; ++level)
       {
-        const int shift = p4est::Wrapper<dim>::MAXLEVEL - l;
+        const uint32_t shift =
+          static_cast<uint32_t>(p4est::Wrapper<dim>::MAXLEVEL) - static_cast<uint32_t>(level);
 
-        auto anc = [&]() {
-          if constexpr (dim == 2)
-          {
-            return CoordKey2D{ q->x >> shift, q->y >> shift };
-          }
-          else if constexpr (dim == 3)
-          {
-            return CoordKey3D{ q->x >> shift, q->y >> shift, q->z >> shift };
-          }
-        }();
-
-        if (!has_last[l] || anc != last_ancestor[l])
+        CoordKey_t anc{};
+        anc[IX] = q->x >> shift;
+        anc[IY] = q->y >> shift;
+        if constexpr (dim == 3)
         {
-          last_ancestor[l] = anc;
-          has_last[l] = true;
-          active_nodes[l].push_back(anc);
-          is_internal[l].push_back(l < q_level);
-          global_leaf_at_node[l].push_back(leaf_global_counter + i);
+          anc[IZ] = q->z >> shift;
+        }
+
+        if (!has_last[level] || anc != last_ancestor[level])
+        {
+          last_ancestor[level] = anc;
+          has_last[level] = true;
+          active_nodes[level].push_back(anc);
+          is_internal[level].push_back(level < q_level);
+          global_leaf_at_node[level].push_back(g_leaf);
         }
       }
     }
     leaf_global_counter += num_leaves;
 
     std::vector<SubdividedNode<dim>> current_parents;
-    std::vector<size_t>              child_cursors(forest_max_level + 1, 0);
+    std::vector<size_t>              child_cursors(static_cast<size_t>(forest_max_level) + 1, 0);
 
     // process level 0 : tree t root
     skel.cells_per_depth.push_back(1);
     local_mask_unpacked.push_back(0);
+    CoordKey_t zero_coords{};
 
     if (is_internal[0][0])
     {
       if (0 < htg_max_level)
         local_bits_unpacked.push_back(1);
-      current_cell_offset += 1;
-      current_parents.push_back({ false, 0, 0, 0, 0, 0 });
+      current_parents.push_back({ false, zero_coords, 0, 0, false });
     }
     else if (log2_block_size > 0)
     {
       if (0 < htg_max_level)
         local_bits_unpacked.push_back(1);
-      current_cell_offset += 1;
-      current_parents.push_back({ true, 0, 0, 0, global_leaf_at_node[0][0], 1 });
+      current_parents.push_back({ true, zero_coords, global_leaf_at_node[0][0], 1, true });
     }
     else
     {
       if (0 < htg_max_level)
         local_bits_unpacked.push_back(0);
       host_leaf_offsets[global_leaf_at_node[0][0]] = current_cell_offset;
-      current_cell_offset += 1;
     }
+    current_cell_offset += 1;
 
     // process level l in (1 .. htg_max_level)
-    for (int l = 1; l <= htg_max_level; ++l)
+    for (uint32_t l = 1; l <= htg_max_level; ++l)
     {
       std::vector<SubdividedNode<dim>> next_parents;
       int64_t                          count_at_level = 0;
@@ -162,131 +162,79 @@ HTGUtils<dim, device_t>::build_htg_skeleton(HTGUtils<dim, device_t>::forest_t * 
       {
         if (!parent.is_block_internal)
         {
-          const auto dz_max = dim == 2 ? 1 : 2;
-
-          for (int dz = 0; dz < dz_max; ++dz)
+          for (int c = 0; c < NB_CHILDREN; ++c)
           {
-            for (int dy = 0; dy < 2; ++dy)
+            CoordKey_t expected_child{};
+            for (size_t d = 0; d < dim; ++d)
             {
-              for (int dx = 0; dx < 2; ++dx)
+              int delta = (c >> d) & 1;
+              expected_child[d] = (parent.xyz[d] << 1) + delta;
+            }
+
+            count_at_level++;
+            size_t & cursor = child_cursors[l];
+
+            if (cursor < active_nodes[l].size() && active_nodes[l][cursor] == expected_child)
+            {
+              bool   child_is_forest_internal = is_internal[l][cursor];
+              size_t g_leaf_idx = global_leaf_at_node[l][cursor];
+              cursor++;
+              local_mask_unpacked.push_back(0);
+
+              if (child_is_forest_internal)
               {
-                auto expected_child = [&]() {
-                  if constexpr (dim == 2)
-                  {
-                    return CoordKey2D{ (parent.px << 1) + dx, (parent.py << 1) + dy };
-                  }
-                  else if constexpr (dim == 3)
-                  {
-                    return CoordKey3D{ (parent.px << 1) + dx,
-                                       (parent.py << 1) + dy,
-                                       (parent.pz << 1) + dz };
-                  }
-                }();
-
-                count_at_level++;
-
-                size_t & cursor = child_cursors[l];
-                if (cursor < active_nodes[l].size() && active_nodes[l][cursor] == expected_child)
-                {
-                  bool   child_is_forest_internal = is_internal[l][cursor];
-                  size_t g_leaf_idx = global_leaf_at_node[l][cursor];
-                  cursor++;
-
-                  local_mask_unpacked.push_back(0);
-
-                  if (child_is_forest_internal)
-                  {
-                    if (l < htg_max_level)
-                      local_bits_unpacked.push_back(1);
-                    current_cell_offset += 1;
-                    if constexpr (dim == 2)
-                    {
-                      next_parents.push_back(
-                        { false,
-                          { std::get<0>(expected_child), std::get<1>(expected_child) },
-                          0,
-                          0 });
-                    }
-                    else if constexpr (dim == 3)
-                    {
-                      next_parents.push_back({ false,
-                                               { std::get<0>(expected_child),
-                                                 std::get<1>(expected_child),
-                                                 std::get<2>(expected_child) },
-                                               0,
-                                               0 });
-                    }
-                  }
-                  else if (log2_block_size > 0)
-                  {
-                    if (l < htg_max_level)
-                      local_bits_unpacked.push_back(1);
-                    current_cell_offset += 1;
-                    if constexpr (dim == 2)
-                    {
-                      next_parents.push_back({ true, { 0, 0 }, g_leaf_idx, 1 });
-                    }
-                    else if constexpr (dim == 3)
-                    {
-                      next_parents.push_back({ true, { 0, 0, 0 }, g_leaf_idx, 1 });
-                    }
-                  }
-                  else
-                  {
-                    if (l < htg_max_level)
-                      local_bits_unpacked.push_back(0);
-                    host_leaf_offsets[g_leaf_idx] = current_cell_offset;
-                    current_cell_offset += 1;
-                  }
-                }
-                else
-                {
-                  if (l < htg_max_level)
-                    local_bits_unpacked.push_back(0);
-                  local_mask_unpacked.push_back(1);
-                  current_cell_offset += 1;
-                }
-              } // for dx
-            } // for dy
-          } // for dz
+                if (l < htg_max_level)
+                  local_bits_unpacked.push_back(1);
+                next_parents.push_back(
+                  { false, { expected_child[IX], expected_child[IY] }, 0, 0, false });
+              }
+              else if (log2_block_size > 0)
+              {
+                if (l < htg_max_level)
+                  local_bits_unpacked.push_back(1);
+                next_parents.push_back({ true, zero_coords, g_leaf_idx, 1, true });
+              }
+              else
+              {
+                if (l < htg_max_level)
+                  local_bits_unpacked.push_back(0);
+                host_leaf_offsets[g_leaf_idx] = current_cell_offset;
+              }
+            }
+            else
+            {
+              if (l < htg_max_level)
+                local_bits_unpacked.push_back(0);
+              local_mask_unpacked.push_back(1);
+            }
+            current_cell_offset += 1;
+          } // for c
         }
         else
         {
-          if (parent.sub_level < log2_block_size)
+          for (int c = 0; c < NB_CHILDREN; ++c)
           {
-            for (int c = 0; c < NB_CHILDREN; ++c)
+            count_at_level++;
+            local_mask_unpacked.push_back(0);
+            bool is_first = parent.is_first_leaf_of_block && (c == 0);
+
+            if (parent.sub_level < log2_block_size)
             {
-              count_at_level++;
-              local_mask_unpacked.push_back(0);
               if (l < htg_max_level)
                 local_bits_unpacked.push_back(1);
-              current_cell_offset += 1;
-              if constexpr (dim == 2)
-              {
-                next_parents.push_back(
-                  { true, { 0, 0 }, parent.global_leaf_idx, parent.sub_level + 1 });
-              }
-              else if constexpr (dim == 3)
-              {
-                next_parents.push_back(
-                  { true, { 0, 0, 0 }, parent.global_leaf_idx, parent.sub_level + 1 });
-              }
+              next_parents.push_back(
+                { true, zero_coords, parent.global_leaf_idx, parent.sub_level + 1, is_first });
             }
-          }
-          else
-          {
-            for (int c = 0; c < NB_CHILDREN; ++c)
+            else
             {
-              count_at_level++;
-              local_mask_unpacked.push_back(0);
               if (l < htg_max_level)
                 local_bits_unpacked.push_back(0);
+              if (is_first)
+              {
+                host_leaf_offsets[parent.global_leaf_idx] = current_cell_offset;
+              }
             }
-            if (host_leaf_offsets[parent.global_leaf_idx] == UNSET_OFFSET)
-            {
-              host_leaf_offsets[parent.global_leaf_idx] = current_cell_offset;
-            }
-            current_cell_offset += 8;
+            current_cell_offset++;
           }
         }
       }
@@ -325,7 +273,7 @@ HTGUtils<dim, device_t>::extract_field_to_htg_bfs(
   int                                           i_var)
 {
   {
-    const auto shape = data.shape();
+    [[maybe_unused]] const auto shape = data.shape();
     assertm((shape[IX] == shape[IY]), "Block sizes must be the same in all directions");
     if constexpr (dim == 3)
     {
@@ -334,7 +282,7 @@ HTGUtils<dim, device_t>::extract_field_to_htg_bfs(
   }
 
   const int log2_block_size = skel.log2_block_size;
-  const int N = 1 << log2_block_size;
+  // const int N = 1 << log2_block_size;
 
   Kokkos::View<double *, device_t> device_cell_data("htg_device_cell_data", skel.total_htg_cells);
   Kokkos::deep_copy(device_cell_data, 0.0);
@@ -343,15 +291,15 @@ HTGUtils<dim, device_t>::extract_field_to_htg_bfs(
   {
     const auto leaf_offsets = skel.device_leaf_offsets;
 
-    const size_t total_num_cells = skel.total_local_leaves * data.num_cells();
+    const auto   num_cells = static_cast<size_t>(data.num_cells());
+    const size_t total_num_cells = skel.total_local_leaves * num_cells;
     Kokkos::RangePolicy<typename device_t::execution_space> policy(0, total_num_cells);
 
     Kokkos::parallel_for(
       "extract_field", policy, KOKKOS_LAMBDA(const size_t index) {
-        // index = ix + N * iy + N*N
-        const size_t i_oct = index / data.num_cells();
-        const size_t i_cell = index - i_oct * data.num_cells();
-        const auto   ijk = icell_to_icoord<dim>(i_cell, data.shape());
+        const size_t i_oct = index / num_cells;
+        const size_t i_cell = index - i_oct * num_cells;
+        const auto   ijk = icell_to_icoord<dim>(static_cast<int32_t>(i_cell), data.shape()[IX]);
 
         double val = static_cast<double>(data(i_cell, i_var, i_oct));
 
@@ -372,6 +320,10 @@ HTGUtils<dim, device_t>::extract_field_to_htg_bfs(
   return host_cell_data_bfs;
 
 } // HTGUtils<dim, device_t>::extract_field_to_htg_bfs
+
+// explicit template instantiation
+template struct HTGUtils<2, kalypsso::DefaultDevice>;
+template struct HTGUtils<3, kalypsso::DefaultDevice>;
 
 } // namespace core
 
