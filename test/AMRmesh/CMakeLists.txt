@@ -329,3 +329,23 @@ configure_file(plot_brick_connectivity_3d.py plot_brick_connectivity_3d.py)
 #
 add_custom_target(clean_AMRmesh_data COMMAND ${CMAKE_COMMAND} -P
                                              ${CMAKE_CURRENT_SOURCE_DIR}/clean_data.cmake)
+
+
+# ##################################################################################################
+# ##################################################################################################
+# ##################################################################################################
+add_executable(test_htg_vtkhdf "")
+target_sources(test_htg_vtkhdf PRIVATE test_htg_vtkhdf.cpp)
+target_include_directories(
+  test_htg_vtkhdf PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
+  $<INSTALL_INTERFACE:include/kalypsso/test>)
+target_link_libraries(
+  test_htg_vtkhdf PUBLIC kalypsso::core kalypsso::core_config kalypsso::p4est_wrap
+  kalypsso::config kalypsso::mpiUtils kalypsso::AMRtest)
+target_link_libraries(test_htg_vtkhdf PRIVATE kalypsso_warnings)
+
+if(KALYPSSO_CORE_USE_SPDLOG)
+  target_compile_definitions(test_htg_vtkhdf
+    PRIVATE -DSPDLOG_ACTIVE_LEVEL=${KALYPSSO_CORE_LOG_LEVEL})
+  target_link_libraries(test_htg_vtkhdf PUBLIC spdlog::spdlog)
+endif()

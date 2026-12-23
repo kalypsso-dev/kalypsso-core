@@ -55,7 +55,7 @@ template <size_t dim, typename device_t>
 struct HTGSkeleton
 {
   //! p4est brick connectivty sizes (number of trees for each direction)
-  Kokkos::Array<int, dim> brick_sizes;
+  brick_size_t<dim> brick_sizes;
 
   //! base-2 logarithm of block size
   int log2_block_size;
@@ -131,19 +131,19 @@ morton_encode_3d(int ix, int iy, int iz, int k)
   return morton;
 }
 
-KOKKOS_INLINE_FUNCTION
-uint32_t
-morton_encode(Kokkos::Array<uint32_t, 2> const & ijk, int k)
+template <size_t dim>
+KOKKOS_INLINE_FUNCTION uint32_t
+morton_encode(const Kokkos::Array<int32_t, dim> & coords, int log2_block_size)
 {
-  return morton_encode_2d(static_cast<int>(ijk[IX]), static_cast<int>(ijk[IY]), k);
-}
-
-KOKKOS_INLINE_FUNCTION
-uint32_t
-morton_encode(Kokkos::Array<uint32_t, 3> const & ijk, int k)
-{
-  return morton_encode_3d(
-    static_cast<int>(ijk[IX]), static_cast<int>(ijk[IY]), static_cast<int>(ijk[IZ]), k);
+  uint32_t code = 0;
+  for (int bit = 0; bit < log2_block_size; ++bit)
+  {
+    for (size_t d = 0; d < dim; ++d)
+    {
+      code |= (static_cast<uint32_t>((coords[d] >> bit) & 1) << (dim * bit + d));
+    }
+  }
+  return code;
 }
 
 /**
@@ -156,6 +156,7 @@ struct SubdividedNode
   Kokkos::Array<p4est::qcoord_t, dim> xyz;
   size_t                              global_leaf_idx;
   int                                 sub_level;
+  bool                                is_first_leaf_of_block;
 };
 
 /**
@@ -191,6 +192,10 @@ struct HTGUtils
 
 }; // struct HTGUtils
 
+// explicit template instantiation
+extern template struct HTGUtils<2, kalypsso::DefaultDevice>;
+extern template struct HTGUtils<3, kalypsso::DefaultDevice>;
+
 
 #ifdef KALYPSSO_CORE_USE_HDF5
 // =========================================================================================
@@ -225,7 +230,7 @@ write_h5_parallel(HighFive::Group &                   group,
   HighFive::DataSet dataset = group.createDataSet<T>(name, filespace);
 
   // hyperslab selection and write
-  dataset.select({ offset }, { local_count }).write_raw(data, xfer_props);
+  dataset.select({ offset }, { local_count }).write(data, xfer_props);
 
 } // write_h5_parallel
 
@@ -255,22 +260,46 @@ write_vtkhdf_metadata_from_skeleton(
   root_group.createAttribute<std::string>("Type", "HyperTreeGrid");
   root_group.createAttribute<int64_t>("BranchFactor", 2);
   root_group.createAttribute<int64_t>("TransposedRootIndexing", 0);
-  root_group.createAttribute("Dimensions",
-                             std::vector<int64_t>{ skel.nx + 1, skel.ny + 1, skel.nz + 1 });
 
-  std::vector<double> x_coords(skel.nx + 1);
-  std::vector<double> y_coords(skel.ny + 1);
-  std::vector<double> z_coords(skel.nz + 1);
-  for (int i = 0; i <= skel.nx; ++i)
-    x_coords[i] = static_cast<double>(i);
-  for (int j = 0; j <= skel.ny; ++j)
-    y_coords[j] = static_cast<double>(j);
-  for (int k = 0; k <= skel.nz; ++k)
-    z_coords[k] = static_cast<double>(k);
 
-  write_h5_parallel<double>(root_group, "XCoordinates", x_coords, xfer_props, comm);
-  write_h5_parallel<double>(root_group, "YCoordinates", y_coords, xfer_props, comm);
-  write_h5_parallel<double>(root_group, "ZCoordinates", z_coords, xfer_props, comm);
+  if constexpr (dim == 2)
+  {
+    root_group.createAttribute(
+      "Dimensions", std::vector<int64_t>{ skel.brick_sizes[IX] + 1, skel.brick_sizes[IY] + 1, 1 });
+
+    std::vector<double> x_coords(skel.brick_sizes[IX] + 1);
+    std::vector<double> y_coords(skel.brick_sizes[IY] + 1);
+    std::vector<double> z_coords{ 0.0 };
+    for (int i = 0; i <= skel.brick_sizes[IX]; ++i)
+      x_coords[i] = static_cast<double>(i);
+    for (int j = 0; j <= skel.brick_sizes[IY]; ++j)
+      y_coords[j] = static_cast<double>(j);
+
+    write_h5_parallel<double>(root_group, "XCoordinates", x_coords, xfer_props, comm);
+    write_h5_parallel<double>(root_group, "YCoordinates", y_coords, xfer_props, comm);
+    write_h5_parallel<double>(root_group, "ZCoordinates", z_coords, xfer_props, comm);
+  }
+  else if constexpr (dim == 3)
+  {
+    root_group.createAttribute("Dimensions",
+                               std::vector<int64_t>{ skel.brick_sizes[IX] + 1,
+                                                     skel.brick_sizes[IY] + 1,
+                                                     skel.brick_sizes[IZ] + 1 });
+
+    std::vector<double> x_coords(skel.brick_sizes[IX] + 1);
+    std::vector<double> y_coords(skel.brick_sizes[IY] + 1);
+    std::vector<double> z_coords(skel.brick_sizes[IZ] + 1);
+    for (int i = 0; i <= skel.brick_sizes[IX]; ++i)
+      x_coords[i] = static_cast<double>(i);
+    for (int j = 0; j <= skel.brick_sizes[IY]; ++j)
+      y_coords[j] = static_cast<double>(j);
+    for (int k = 0; k <= skel.brick_sizes[IZ]; ++k)
+      z_coords[k] = static_cast<double>(k);
+
+    write_h5_parallel<double>(root_group, "XCoordinates", x_coords, xfer_props, comm);
+    write_h5_parallel<double>(root_group, "YCoordinates", y_coords, xfer_props, comm);
+    write_h5_parallel<double>(root_group, "ZCoordinates", z_coords, xfer_props, comm);
+  }
 
   std::vector<int64_t> local_num_trees = { static_cast<int64_t>(skel.tree_ids.size()) };
   std::vector<int64_t> local_num_depths = { static_cast<int64_t>(skel.cells_per_depth.size()) };
