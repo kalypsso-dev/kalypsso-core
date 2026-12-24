@@ -93,6 +93,8 @@ HTGUtils<dim, device_t>::build_htg_skeleton(HTGUtils<dim, device_t>::forest_t * 
     std::vector<CoordKey_t> last_ancestor(static_cast<size_t>(forest_max_level) + 1);
     std::vector<bool>       has_last(static_cast<size_t>(forest_max_level + 1), false);
 
+    // visit all leaf and non-leaf (aka internal) octree nodes
+    // and fill arrays active_nodes, is_internal and global_leaf_at_node
     for (size_t i = 0; i < num_leaves; ++i)
     {
       const quadrant_t * q = p4est::Wrapper<dim>::quadrant_array_index(&tree->quadrants, i);
