@@ -90,11 +90,16 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
   auto userdata_bfs =
     core::HTGUtils<dim, device_t>::extract_field_to_htg_bfs(htg_skeleton, userdata, 0);
+  auto amr_levels_bfs = core::HTGUtils<dim, device_t>::extract_leaf_levels_to_htg_bfs(
+    htg_skeleton, *mesh_map, static_cast<size_t>(bx));
 
   const auto filename =
     std::string("test_htg_vtkhdf_") + std::to_string(dim) + std::string(".vtkhdf");
   core::write_vtkhdf_metadata_from_skeleton<dim, device_t>(
-    filename, htg_skeleton, { { "some_data", userdata_bfs } }, par_env.mpi_comm());
+    filename,
+    htg_skeleton,
+    { { "some_data", userdata_bfs }, { "amr_levels", amr_levels_bfs } },
+    par_env.mpi_comm());
 
 } // run_test
 
