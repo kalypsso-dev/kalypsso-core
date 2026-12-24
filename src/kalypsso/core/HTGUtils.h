@@ -50,25 +50,36 @@ namespace core
  * \struct HTGSkeleton
  *
  * This class gather main octree-related metadata to be refresh after a AMR cycle.
+ * Metadata are computed and stored on host.
+ *
  */
 template <size_t dim, typename device_t>
 struct HTGSkeleton
 {
-  //! p4est brick connectivty sizes (number of trees for each direction)
+  //! P4est brick connectivty sizes (number of trees for each direction)
   brick_size_t<dim> brick_sizes;
 
-  //! base-2 logarithm of block size
+  //! Base-2 logarithm of block size (assumed to be a power of 2)
   int log2_block_size;
 
-  //! total local number of leaves (for current MPI task)
+  //! Total local number of leaves (for current MPI task)
   size_t total_local_leaves = 0;
 
-  //! total number of cells in HyperTreeGrid
+  //! Total number of cells in HyperTreeGrid
   size_t total_htg_cells = 0;
 
-  // Host VTKHDF metadata ready for writing
+  //! Array of tree linearized tree indexes (brick connectivity).
+  //! Array size is the MPI local number of trees
+  //!
+  //! \note these indexes are different from the p4est brick connectivity indexes as p4est using
+  //! Moton ordering for enumerating trees
   std::vector<int64_t> tree_ids;
+
+  //! Array of maximum AMR level, one value per tree.
+  //! Array size is the MPI local number of trees
   std::vector<int64_t> depth_per_tree;
+
+  //! number of (leaf or non-leaf) cells per depth (aka level)
   std::vector<int64_t> cells_per_depth;
   std::vector<uint8_t> descriptors_packed;
   int64_t              descriptors_num_bits = 0;
