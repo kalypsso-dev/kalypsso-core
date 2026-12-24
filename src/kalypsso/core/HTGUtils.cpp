@@ -323,6 +323,61 @@ HTGUtils<dim, device_t>::extract_field_to_htg_bfs(
 
 } // HTGUtils<dim, device_t>::extract_field_to_htg_bfs
 
+// ====================================================================
+// ====================================================================
+template <size_t dim, typename device_t>
+std::vector<double>
+HTGUtils<dim, device_t>::extract_leaf_levels_to_htg_bfs(HTGSkeleton<dim, device_t> const & skel,
+                                                        MeshMap<dim, device_t> const &     mesh_map,
+                                                        size_t block_size)
+{
+
+  const int log2_block_size = skel.log2_block_size;
+
+  Kokkos::View<double *, device_t> device_cell_data("htg_device_cell_data", skel.total_htg_cells);
+  Kokkos::deep_copy(device_cell_data, 0.0);
+
+  const auto orchard_keys = mesh_map.orchard_keys_host();
+
+  const auto num_cells_per_leaf =
+    dim == 2 ? block_size * block_size : block_size * block_size * block_size;
+
+  if (skel.total_local_leaves > 0)
+  {
+    const auto leaf_offsets = skel.device_leaf_offsets;
+
+    const size_t total_num_cells = skel.total_local_leaves * num_cells_per_leaf;
+    Kokkos::RangePolicy<typename device_t::execution_space> policy(0, total_num_cells);
+
+    Kokkos::parallel_for(
+      "extract_field", policy, KOKKOS_LAMBDA(const size_t index) {
+        const size_t i_oct = index / num_cells_per_leaf;
+        const size_t i_cell = index - i_oct * num_cells_per_leaf;
+        const auto   ijk =
+          icell_to_icoord<dim>(static_cast<int32_t>(i_cell), static_cast<int32_t>(block_size));
+
+        const auto level = orchard_key_t<dim>::level(orchard_keys(i_oct));
+
+        double val = static_cast<double>(level);
+
+        uint32_t morton_idx = (log2_block_size > 0) ? morton_encode(ijk, log2_block_size) : 0;
+        device_cell_data(leaf_offsets(i_oct) + morton_idx) = val;
+      });
+    Kokkos::fence();
+  }
+
+  std::vector<double> host_cell_data_bfs(skel.total_htg_cells, 0.0);
+  if (skel.total_htg_cells > 0)
+  {
+    auto host_unmanaged =
+      Kokkos::View<double *, Kokkos::HostSpace>(host_cell_data_bfs.data(), skel.total_htg_cells);
+    Kokkos::deep_copy(host_unmanaged, device_cell_data);
+  }
+
+  return host_cell_data_bfs;
+
+} // HTGUtils<dim, device_t>::extract_leaf_levels_to_htg_bfs
+
 // explicit template instantiation
 template struct HTGUtils<2, kalypsso::DefaultDevice>;
 template struct HTGUtils<3, kalypsso::DefaultDevice>;

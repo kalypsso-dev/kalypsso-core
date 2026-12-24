@@ -190,6 +190,12 @@ struct HTGUtils
    * Extract a linearized view from a device DataArrayBlock into a host std::vector.
    * It also reorder data using Morton order inside block of cells.
    *
+   * The returned vector is sized upon the total number of (leaf and non-leaf) nodes.
+   * Only the values at leaf node (taken from the input DataArrayBlock) are filled; non-leaf nodes
+   * at set to zero. Non-leaf node could be filled by averaging children nodes data; this must be
+   * done afterwards (to be implemented). Filling the non-leaf nodes may require additional MPI
+   * communications as parent nodes may be common to children living it different MPI sub-domains.
+   *
    * \param[in] skel HTG skeleton
    * \param[in] data a DataArrayBlock
    * \param[in] i_var variable index to idnetify which scalar field to extract
@@ -200,6 +206,18 @@ struct HTGUtils
   extract_field_to_htg_bfs(HTGSkeleton<dim, device_t> const &            skel,
                            DataArrayBlock<dim, real_t, device_t> const & data,
                            int                                           i_var);
+
+  /**
+   * Extract a data array in HTG BFS format (sized upon the total number of leaf and non-lead nodes)
+   * where only the leaf nodes are populated with the AMR level.
+   *
+   * \param[in] skel HTG skeleton.
+   * \param[in] mesh_map a MeshMap object to get access to AMR keys array.
+   */
+  static std::vector<double>
+  extract_leaf_levels_to_htg_bfs(HTGSkeleton<dim, device_t> const & skel,
+                                 MeshMap<dim, device_t> const &     mesh_map,
+                                 size_t                             block_size);
 
 }; // struct HTGUtils
 
