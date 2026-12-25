@@ -44,6 +44,7 @@ AMRManager<dim, device_t>::AMRManager(ParallelEnv const & par_env, ConfigMap con
                                         m_mirror_metadata)
   , m_mesh_partitioner(config_map, par_env)
 #endif // KALYPSSO_CORE_USE_MPI
+  , m_htg_writer(par_env, config_map, m_mesh_map)
   , m_profiling_mgr(par_env)
 {
   rebuild(true);
@@ -96,6 +97,11 @@ AMRManager<dim, device_t>::rebuild(bool reset_ghosts)
   //     m_mirror_and_ghost_bit_mask_array.mask_config(i_mask).print();
   //   }
   // }
+
+  if (m_config_map.getBool("output", "htg_enabled", false))
+  {
+    m_htg_writer.refresh_htg_skeleton(m_mesh.forest());
+  }
 }
 
 // ================================================================================================
