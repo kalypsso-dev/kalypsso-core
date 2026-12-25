@@ -28,11 +28,25 @@ HTGWriter<dim, device_t>::HTGWriter(ParallelEnv const &        par_env,
   , m_write_level(config_map.getBool("output", "write_mesh_level", m_write_mesh_info))
   , m_write_rank(config_map.getBool("output", "write_mesh_rank", m_write_mesh_info))
   , m_write_iOct(config_map.getBool("output", "write_iOct", false))
-  , m_hdf5_file()
+  , m_hdf5_file(nullptr)
   , m_bx(config_map.getInteger("amr", "bx", 1))
   , m_by(config_map.getInteger("amr", "by", 1))
   , m_bz(config_map.getInteger("amr", "bz", 1))
-{}
+  , m_log2_bx(ilog2(static_cast<uint32_t>(m_bx)))
+  , m_htg_skeleton()
+{
+  if (m_config_map.getBool("output", "htg_enabled", false))
+  {
+    // block size must be a power of two
+    const auto bx = config_map.getInteger("amr", "bx", 8);
+    if (!is_power_of_two(bx))
+    {
+      const std::string err_str("Block size mut be a power of 2 to enable HyperTreeGrid output");
+      KALYPSSO_ERROR(err_str.c_str());
+      Kokkos::abort(err_str.c_str());
+    }
+  }
+}
 
 // ================================================================================================
 // ================================================================================================
@@ -65,6 +79,10 @@ HTGWriter<dim, device_t>::open(std::string basename, std::string outDir)
    * Open parallel HDF5 resources.
    */
   m_hdf5_file = new HighFive::File(full_path, HighFive::File::Truncate, fapl);
+
+  // 2. Configuration of collective IO operations
+  HighFive::DataTransferProps xfer_props;
+  xfer_props.add(HighFive::UseCollectiveIO{});
 
   // add creation date (collectively), creation is initialized in root MPI process (rank 0)
   {
@@ -130,6 +148,99 @@ HTGWriter<dim, device_t>::open(std::string basename, std::string outDir)
 
       group.createAttribute("level_histogram", level_histo_vector);
     }
+  } // amr group
+
+  // root group
+  HighFive::Group root_group = m_hdf5_file->createGroup("/VTKHDF");
+  root_group.createAttribute("Version", std::vector<int64_t>{ 2, 4 });
+  root_group.createAttribute<std::string>("Type", "HyperTreeGrid");
+  root_group.createAttribute<int64_t>("BranchFactor", 2);
+  root_group.createAttribute<int64_t>("TransposedRootIndexing", 0);
+
+  if constexpr (dim == 2)
+  {
+    root_group.createAttribute("Dimensions",
+                               std::vector<int64_t>{ m_htg_skeleton.brick_sizes[IX] + 1,
+                                                     m_htg_skeleton.brick_sizes[IY] + 1,
+                                                     1 });
+
+    std::vector<double> x_coords(static_cast<size_t>(m_htg_skeleton.brick_sizes[IX]) + 1);
+    std::vector<double> y_coords(static_cast<size_t>(m_htg_skeleton.brick_sizes[IY]) + 1);
+    std::vector<double> z_coords{ 0.0 };
+    for (size_t i = 0; i <= static_cast<size_t>(m_htg_skeleton.brick_sizes[IX]); ++i)
+      x_coords[i] = static_cast<double>(i);
+    for (size_t j = 0; j <= static_cast<size_t>(m_htg_skeleton.brick_sizes[IY]); ++j)
+      y_coords[j] = static_cast<double>(j);
+
+    write_h5_parallel<double>(
+      root_group, "XCoordinates", x_coords, xfer_props, m_par_env.mpi_comm());
+    write_h5_parallel<double>(
+      root_group, "YCoordinates", y_coords, xfer_props, m_par_env.mpi_comm());
+    write_h5_parallel<double>(
+      root_group, "ZCoordinates", z_coords, xfer_props, m_par_env.mpi_comm());
+  }
+  else if constexpr (dim == 3)
+  {
+    root_group.createAttribute("Dimensions",
+                               std::vector<int64_t>{ m_htg_skeleton.brick_sizes[IX] + 1,
+                                                     m_htg_skeleton.brick_sizes[IY] + 1,
+                                                     m_htg_skeleton.brick_sizes[IZ] + 1 });
+
+    std::vector<double> x_coords(static_cast<size_t>(m_htg_skeleton.brick_sizes[IX]) + 1);
+    std::vector<double> y_coords(static_cast<size_t>(m_htg_skeleton.brick_sizes[IY]) + 1);
+    std::vector<double> z_coords(static_cast<size_t>(m_htg_skeleton.brick_sizes[IZ]) + 1);
+    for (size_t i = 0; i <= static_cast<size_t>(m_htg_skeleton.brick_sizes[IX]); ++i)
+      x_coords[i] = static_cast<double>(i);
+    for (size_t j = 0; j <= static_cast<size_t>(m_htg_skeleton.brick_sizes[IY]); ++j)
+      y_coords[j] = static_cast<double>(j);
+    for (size_t k = 0; k <= static_cast<size_t>(m_htg_skeleton.brick_sizes[IZ]); ++k)
+      z_coords[k] = static_cast<double>(k);
+
+    write_h5_parallel<double>(
+      root_group, "XCoordinates", x_coords, xfer_props, m_par_env.mpi_comm());
+    write_h5_parallel<double>(
+      root_group, "YCoordinates", y_coords, xfer_props, m_par_env.mpi_comm());
+    write_h5_parallel<double>(
+      root_group, "ZCoordinates", z_coords, xfer_props, m_par_env.mpi_comm());
+  }
+
+  std::vector<int64_t> local_num_trees = { static_cast<int64_t>(m_htg_skeleton.tree_ids.size()) };
+  std::vector<int64_t> local_num_depths = { static_cast<int64_t>(
+    m_htg_skeleton.cells_per_depth.size()) };
+  std::vector<int64_t> local_num_cells = { static_cast<int64_t>(m_htg_skeleton.total_htg_cells) };
+  std::vector<int64_t> local_desc_size = { m_htg_skeleton.descriptors_num_bits };
+
+  write_h5_parallel<int64_t>(
+    root_group, "NumberOfTrees", local_num_trees, xfer_props, m_par_env.mpi_comm());
+  write_h5_parallel<int64_t>(
+    root_group, "NumberOfDepths", local_num_depths, xfer_props, m_par_env.mpi_comm());
+  write_h5_parallel<int64_t>(
+    root_group, "NumberOfCells", local_num_cells, xfer_props, m_par_env.mpi_comm());
+  write_h5_parallel<int64_t>(
+    root_group, "DescriptorsSize", local_desc_size, xfer_props, m_par_env.mpi_comm());
+
+  write_h5_parallel<int64_t>(
+    root_group, "TreeIds", m_htg_skeleton.tree_ids, xfer_props, m_par_env.mpi_comm());
+  write_h5_parallel<int64_t>(
+    root_group, "DepthPerTree", m_htg_skeleton.depth_per_tree, xfer_props, m_par_env.mpi_comm());
+  write_h5_parallel<int64_t>(root_group,
+                             "NumberOfCellsPerTreeDepth",
+                             m_htg_skeleton.cells_per_depth,
+                             xfer_props,
+                             m_par_env.mpi_comm());
+  write_h5_parallel<uint8_t>(
+    root_group, "Descriptors", m_htg_skeleton.descriptors_packed, xfer_props, m_par_env.mpi_comm());
+  write_h5_parallel<uint8_t>(
+    root_group, "Mask", m_htg_skeleton.mask_packed, xfer_props, m_par_env.mpi_comm());
+
+  HighFive::Group cell_data_group = root_group.createGroup("CellData");
+
+  if (m_config_map.getBool("output", "write_mesh_level", m_write_mesh_info))
+  {
+    auto amr_levels_bfs = HTGUtils<dim, device_t>::extract_leaf_levels_to_htg_bfs(
+      m_htg_skeleton, *m_mesh_map, static_cast<size_t>(m_bx));
+    write_h5_parallel<double>(
+      cell_data_group, "level", amr_levels_bfs, xfer_props, m_par_env.mpi_comm());
   }
 
 } // HTGWriter<dim, device_t>::open
@@ -150,6 +261,23 @@ HTGWriter<dim, device_t>::close()
   }
 
 } // HTGWriter<dim, device_t>::close
+
+// ================================================================================================
+// ================================================================================================
+template <size_t dim, typename device_t>
+void
+HTGWriter<dim, device_t>::refresh_htg_skeleton(forest_t * forest)
+{
+  const auto brick_sizes = get_brick_sizes<dim>(m_config_map);
+
+  m_htg_skeleton =
+    std::move(HTGUtils<dim, device_t>::build_htg_skeleton(forest, brick_sizes, m_log2_bx));
+
+} // HTGWriter<dim, device_t>::refresh_htg_skeleton()
+
+// explicit template instantiation
+template class HTGWriter<2, kalypsso::DefaultDevice>;
+template class HTGWriter<3, kalypsso::DefaultDevice>;
 
 } // namespace core
 

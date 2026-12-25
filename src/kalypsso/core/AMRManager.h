@@ -26,6 +26,8 @@
 #  include <kalypsso/core/MeshPartitioner.h>
 #endif // KALYPSSO_CORE_USE_MPI
 
+#include <kalypsso/core/HTGWriter.h>
+
 #include <kalypsso/utils/monitoring/ProfilingManager.h>
 
 #include <memory>
@@ -443,6 +445,9 @@ protected:
   //! Mesh partitioner
   MeshPartitioner<dim, device_t> m_mesh_partitioner;
 #endif // KALYPSSO_CORE_USE_MPI
+
+  //! HyperTreeGrid writer
+  HTGWriter<dim, device_t> m_htg_writer;
 
   //! Profiling manager
   ProfilingManager m_profiling_mgr;

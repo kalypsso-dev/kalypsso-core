@@ -18,11 +18,44 @@
 
 #include <highfive/highfive.hpp>
 
+#include <type_traits>
+
+
 namespace kalypsso
 {
 
 namespace core
 {
+
+/**
+ * A simple utility to check if an integer is power of 2
+ */
+template <typename T>
+constexpr std::enable_if_t<std::is_integral_v<T>, bool>
+is_power_of_two(T n) noexcept
+{
+  return (n > 0) && ((n & (n - 1)) == 0);
+}
+
+//! Compute log base 2 of an unsigned integer
+template <typename T>
+constexpr int
+ilog2(T x)
+{
+  static_assert(std::is_unsigned_v<T>, "ilog2 requires an unsigned integer type");
+
+  int res = 0;
+  // Start checking from half the bit-width of type T
+  for (int shift = sizeof(T) * 4; shift > 0; shift >>= 1)
+  {
+    if (x >= (T(1) << shift))
+    {
+      x >>= shift;
+      res += shift;
+    }
+  }
+  return res; // Returns 0 if x == 0
+}
 
 // ================================================================================================
 // ================================================================================================
@@ -39,10 +72,12 @@ public:
   using DataArrayBlockHost_t = DataArrayBlock<dim, real_t, HostDevice>;
 
   using p4est_t = typename p4est::Wrapper<dim>;
+  using forest_t = typename p4est_t::forest_t;
 
   using MeshMap_t = MeshMap<dim, device_t>;
   using orchard_key_view_t = typename orchard_key_base_t<device_t>::view_t;
   using orchard_key_view_host_t = typename orchard_key_base_t<device_t>::view_host_t;
+
 
   /**
    * \brief Constructor.
@@ -84,6 +119,10 @@ public:
   void
   close();
 
+  //! Recompute HTG skeleton from a new p4est
+  void
+  refresh_htg_skeleton(forest_t * forest);
+
   ParallelEnv const & m_par_env;
   ConfigMap const &   m_config_map;
 
@@ -99,6 +138,12 @@ public:
   int m_bx; //!< block size along x
   int m_by; //!< block size along y
   int m_bz; //!< block size along z
+
+  //! log base 2 of m_bx
+  int m_log2_bx;
+
+  //! HyperTreeGrid skeleton
+  HTGSkeleton<dim, device_t> m_htg_skeleton;
 
 }; // class HTGWriter
 
