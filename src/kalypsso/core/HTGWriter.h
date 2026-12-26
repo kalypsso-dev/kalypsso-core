@@ -123,6 +123,12 @@ public:
   void
   refresh_htg_skeleton(forest_t * forest);
 
+  //! write cell data
+  void
+  write_cell_data(DataArrayBlock<dim, real_t, device_t> const & data,
+                  int32_t                                       varIdx,
+                  const std::string                             varName);
+
   ParallelEnv const & m_par_env;
   ConfigMap const &   m_config_map;
 

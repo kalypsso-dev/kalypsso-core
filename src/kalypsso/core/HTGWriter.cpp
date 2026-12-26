@@ -306,6 +306,30 @@ HTGWriter<dim, device_t>::refresh_htg_skeleton(forest_t * forest)
 
 } // HTGWriter<dim, device_t>::refresh_htg_skeleton()
 
+// ================================================================================================
+// ================================================================================================
+template <size_t dim, typename device_t>
+void
+HTGWriter<dim, device_t>::write_cell_data(DataArrayBlock<dim, real_t, device_t> const & data,
+                                          int32_t                                       varIdx,
+                                          const std::string                             varName)
+{
+  HighFive::Group cell_data_group = m_hdf5_file->getGroup("/VTKHDF/CellData");
+
+  auto userdata_bfs =
+    core::HTGUtils<dim, device_t>::extract_field_to_htg_bfs(m_htg_skeleton, data, varIdx);
+
+#ifdef KALYPSSO_CORE_USE_MPI
+  HighFive::DataTransferProps xfer_props;
+  xfer_props.add(HighFive::UseCollectiveIO{});
+
+  write_h5_parallel<double>(
+    cell_data_group, varName, userdata_bfs, xfer_props, m_par_env.mpi_comm());
+#else
+  write_h5_serial<double>(cell_data_group, varName, userdata_bfs);
+#endif // KALYPSSO_CORE_USE_MPI
+}
+
 // explicit template instantiation
 template class HTGWriter<2, kalypsso::DefaultDevice>;
 template class HTGWriter<3, kalypsso::DefaultDevice>;

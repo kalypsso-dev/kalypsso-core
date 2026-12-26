@@ -19,6 +19,7 @@
 #include <kalypsso/core/cmdline_utils.h>
 #include <kalypsso/utils/log/kalypsso_log.h>
 #include <kalypsso/core/HTGUtils.h>
+#include <kalypsso/core/HTGWriter.h>
 #include <kalypsso/core/brick_utils.h> // for get_brick_sizes
 
 #include <test_common/InitialAMRSetup.h>
@@ -105,6 +106,23 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
     par_env.mpi_comm()
 #endif
   );
+
+  // test HTGWriter
+  {
+    auto htg_writer = core::HTGWriter<dim, device_t>(par_env, config_map, mesh_map);
+
+    htg_writer.refresh_htg_skeleton(amr_mesh.forest());
+
+    const auto basename =
+      std::string("test_htg_vtkhdf_") + std::to_string(dim) + std::string("_writer");
+    htg_writer.open(basename, ".");
+
+    htg_writer.write_cell_data(userdata, 0, "some_data0");
+    htg_writer.write_cell_data(userdata, 1, "some_data1");
+    htg_writer.write_cell_data(userdata, 2, "some_data2");
+
+    htg_writer.close();
+  }
 
 } // run_test
 
