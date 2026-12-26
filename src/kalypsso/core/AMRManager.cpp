@@ -88,7 +88,10 @@ AMRManager<dim, device_t>::rebuild(bool reset_ghosts)
   m_mesh_map->update_amr_mesh_info(m_mesh.forest(), m_mesh.ghost());
   m_mesh_map->update_orchard_keys(m_mesh.forest(), m_mesh.ghost());
   m_mesh_map->update_conformal_status();
+#ifdef KALYPSSO_CORE_USE_MPI
   refresh_mirror_and_ghost_metadata();
+#endif // KALYPSSO_CORE_USE_MPI
+
   // if (m_par_env.rank() == 0)
   // {
   //   const auto num_mask = dim == 2 ? 3 : 4;
@@ -174,13 +177,13 @@ AMRManager<dim, device_t>::load_balancing_and_copy(
 #endif // KALYPSSO_CORE_USE_MPI
 }
 
+#ifdef KALYPSSO_CORE_USE_MPI
 // ================================================================================================
 // ================================================================================================
 template <size_t dim, typename device_t>
 void
 AMRManager<dim, device_t>::refresh_mirror_and_ghost_metadata()
 {
-#ifdef KALYPSSO_CORE_USE_MPI
   KALYPSSO_PROFILING_REGION_HOST(m_profiling_mgr, AMR_CYCLE_REFRESH_MIRROR_AND_GHOST);
 
   // update/refresh mirror quadrant neighborhood connectivity
@@ -191,8 +194,6 @@ AMRManager<dim, device_t>::refresh_mirror_and_ghost_metadata()
 
   m_mirror_and_ghost_bit_mask_array.update_all_masks(
     *m_mesh_map, m_mesh, m_mirror_metadata, m_mirror_connectivity);
-
-#endif
 }
 
 // ================================================================================================
@@ -220,6 +221,7 @@ AMRManager<dim, device_t>::register_mirror_bit_mask(
   return m_mirror_and_ghost_bit_mask_array.register_mirror_bit_mask(block_sizes,
                                                                     mirror_bit_mask_type);
 }
+#endif // KALYPSSO_CORE_USE_MPI
 
 // ================================================================================================
 // ================================================================================================
@@ -229,11 +231,13 @@ AMRManager<dim, device_t>::allocated_size_in_bytes() const -> uint64_t
 {
   uint64_t size = 0;
 
+#ifdef KALYPSSO_CORE_USE_MPI
   size += m_mirror_connectivity.allocated_size_in_bytes();
   size += m_mirror_metadata.allocated_size_in_bytes();
   size += m_mirror_and_ghost_bit_mask_array.allocated_size_in_bytes();
   size += m_mesh_ghosts_exchanger.allocated_size_in_bytes();
   size += m_mesh_ghosts_exchanger_masked_data.allocated_size_in_bytes();
+#endif // KALYPSSO_CORE_USE_MPI
 
   return size;
 }

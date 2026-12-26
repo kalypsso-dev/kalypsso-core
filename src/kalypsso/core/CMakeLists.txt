@@ -158,10 +158,6 @@ add_library(
   MeshPartitioner.h
   MeshPartitioner_helper.h
   mesh_utils.h
-  MirrorAndGhostBitMaskArray.cpp
-  MirrorAndGhostBitMaskArray.h
-  MirrorQuadrantUtilsMetadata.cpp
-  MirrorQuadrantUtilsMetadata.h
   misc_utils.cpp
   misc_utils.h
   models/Hydro.cpp
@@ -257,7 +253,12 @@ if(KALYPSSO_CORE_USE_MPI)
             MeshGhostsExchangerMaskedData.cpp
             MeshGhostsExchangerMaskedData.h
             MeshGhostsExchangerMultiVar.cpp
-            MeshGhostsExchangerMultiVar.h)
+            MeshGhostsExchangerMultiVar.h
+            MirrorAndGhostBitMaskArray.cpp
+            MirrorAndGhostBitMaskArray.h
+            MirrorQuadrantUtilsMetadata.cpp
+            MirrorQuadrantUtilsMetadata.h
+          )
 endif(KALYPSSO_CORE_USE_MPI)
 
 if(KALYPSSO_CORE_USE_CPPTRACE)

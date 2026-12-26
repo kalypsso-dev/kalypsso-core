@@ -366,6 +366,7 @@ public:
   load_balancing_and_copy(DataArrayBlock<dim, real_t, device_t> & solver_data,
                           DataArrayBlock<dim, real_t, device_t> & solver_data_aux);
 
+#ifdef KALYPSSO_CORE_USE_MPI
   /**
    * Refresh multiple geometric information required for performing MPI mirror-ghost exchange.
    *
@@ -389,6 +390,8 @@ public:
   auto
   register_mirror_bit_mask(block_size_t<dim> const &              block_sizes,
                            MirrorAndGhostBitMaskArrayType const & mirror_bit_mask_type) -> size_t;
+#endif // KALYPSSO_CORE_USE_MPI
+
   /**
    * \brief Print timings.
    *
