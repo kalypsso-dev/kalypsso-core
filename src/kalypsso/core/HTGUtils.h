@@ -230,6 +230,26 @@ extern template struct HTGUtils<3, kalypsso::DefaultDevice>;
 // =========================================================================================
 // HDF5 utils
 // =========================================================================================
+
+
+// =========================================================================================
+// =========================================================================================
+template <typename T>
+void
+write_h5_serial(HighFive::Group &                   group,
+                std::string const &                 name,
+                std::vector<T> const &              data,
+                HighFive::DataTransferProps const & xfer_props = HighFive::DataTransferProps())
+{
+  HighFive::DataSpace filespace({ data.size() });
+  HighFive::DataSet   dataset = group.createDataSet<T>(name, filespace);
+
+  dataset.write(data, xfer_props);
+}
+
+#    ifdef KALYPSSO_CORE_USE_MPI
+// =========================================================================================
+// =========================================================================================
 template <typename T>
 void
 write_h5_parallel(HighFive::Group &                   group,
@@ -262,6 +282,7 @@ write_h5_parallel(HighFive::Group &                   group,
   dataset.select({ offset }, { local_count }).write(data, xfer_props);
 
 } // write_h5_parallel
+#  endif // KALYPSSO_CORE_USE_MPI
 
 // =========================================================================================
 // =========================================================================================
@@ -270,19 +291,27 @@ void
 write_vtkhdf_metadata_from_skeleton(
   std::string const &                                              filename,
   HTGSkeleton<dim, device_t> const &                               skel,
-  std::vector<std::pair<std::string, std::vector<double>>> const & cell_fields,
-  MPI_Comm                                                         comm)
+  std::vector<std::pair<std::string, std::vector<double>>> const & cell_fields
+#  ifdef KALYPSSO_CORE_USE_MPI
+  ,
+  MPI_Comm comm
+#  endif
+)
 {
   // 1. open file with MPI-IO
   HighFive::FileAccessProps fapl;
+#  ifdef KALYPSSO_CORE_USE_MPI
   fapl.add(HighFive::MPIOFileAccess{ comm, MPI_INFO_NULL });
   fapl.add(HighFive::MPIOCollectiveMetadata{});
+#  endif // KALYPSSO_CORE_USE_MPI
 
   HighFive::File file(filename, HighFive::File::Truncate, fapl);
 
   // 2. Configuration of collective IO operations
+#  ifdef KALYPSSO_CORE_USE_MPI
   HighFive::DataTransferProps xfer_props;
   xfer_props.add(HighFive::UseCollectiveIO{});
+#  endif // KALYPSSO_CORE_USE_MPI
 
   HighFive::Group root_group = file.createGroup("/VTKHDF");
   root_group.createAttribute("Version", std::vector<int64_t>{ 2, 4 });
@@ -304,9 +333,15 @@ write_vtkhdf_metadata_from_skeleton(
     for (int j = 0; j <= skel.brick_sizes[IY]; ++j)
       y_coords[j] = static_cast<double>(j);
 
+#  ifdef KALYPSSO_CORE_USE_MPI
     write_h5_parallel<double>(root_group, "XCoordinates", x_coords, xfer_props, comm);
     write_h5_parallel<double>(root_group, "YCoordinates", y_coords, xfer_props, comm);
     write_h5_parallel<double>(root_group, "ZCoordinates", z_coords, xfer_props, comm);
+#  else
+    write_h5_serial<double>(root_group, "XCoordinates", x_coords);
+    write_h5_serial<double>(root_group, "YCoordinates", y_coords);
+    write_h5_serial<double>(root_group, "ZCoordinates", z_coords);
+#  endif // KALYPSSO_CORE_USE_MPI
   }
   else if constexpr (dim == 3)
   {
@@ -325,9 +360,15 @@ write_vtkhdf_metadata_from_skeleton(
     for (int k = 0; k <= skel.brick_sizes[IZ]; ++k)
       z_coords[k] = static_cast<double>(k);
 
+#  ifdef KALYPSSO_CORE_USE_MPI
     write_h5_parallel<double>(root_group, "XCoordinates", x_coords, xfer_props, comm);
     write_h5_parallel<double>(root_group, "YCoordinates", y_coords, xfer_props, comm);
     write_h5_parallel<double>(root_group, "ZCoordinates", z_coords, xfer_props, comm);
+#  else
+    write_h5_serial<double>(root_group, "XCoordinates", x_coords);
+    write_h5_serial<double>(root_group, "YCoordinates", y_coords);
+    write_h5_serial<double>(root_group, "ZCoordinates", z_coords);
+#  endif // KALYPSSO_CORE_USE_MPI
   }
 
   std::vector<int64_t> local_num_trees = { static_cast<int64_t>(skel.tree_ids.size()) };
@@ -335,6 +376,7 @@ write_vtkhdf_metadata_from_skeleton(
   std::vector<int64_t> local_num_cells = { static_cast<int64_t>(skel.total_htg_cells) };
   std::vector<int64_t> local_desc_size = { skel.descriptors_num_bits };
 
+#  ifdef KALYPSSO_CORE_USE_MPI
   write_h5_parallel<int64_t>(root_group, "NumberOfTrees", local_num_trees, xfer_props, comm);
   write_h5_parallel<int64_t>(root_group, "NumberOfDepths", local_num_depths, xfer_props, comm);
   write_h5_parallel<int64_t>(root_group, "NumberOfCells", local_num_cells, xfer_props, comm);
@@ -352,6 +394,24 @@ write_vtkhdf_metadata_from_skeleton(
   {
     write_h5_parallel<double>(cell_data_group, field.first, field.second, xfer_props, comm);
   }
+#  else
+  write_h5_serial<int64_t>(root_group, "NumberOfTrees", local_num_trees);
+  write_h5_serial<int64_t>(root_group, "NumberOfDepths", local_num_depths);
+  write_h5_serial<int64_t>(root_group, "NumberOfCells", local_num_cells);
+  write_h5_serial<int64_t>(root_group, "DescriptorsSize", local_desc_size);
+
+  write_h5_serial<int64_t>(root_group, "TreeIds", skel.tree_ids);
+  write_h5_serial<int64_t>(root_group, "DepthPerTree", skel.depth_per_tree);
+  write_h5_serial<int64_t>(root_group, "NumberOfCellsPerTreeDepth", skel.cells_per_depth);
+  write_h5_serial<uint8_t>(root_group, "Descriptors", skel.descriptors_packed);
+  write_h5_serial<uint8_t>(root_group, "Mask", skel.mask_packed);
+
+  HighFive::Group cell_data_group = root_group.createGroup("CellData");
+  for (const auto & field : cell_fields)
+  {
+    write_h5_serial<double>(cell_data_group, field.first, field.second);
+  }
+#  endif // KALYPSSO_CORE_USE_MPI
 
 } // write_vtkhdf_metadata_from_skeleton
 
