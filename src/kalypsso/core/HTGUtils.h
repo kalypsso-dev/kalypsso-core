@@ -14,7 +14,7 @@
  * - block sizes must be power of 2
  * - face-center data are not supported
  *
- * Parts of current implementation are adapted from an IA generated snipet.
+ * Parts of current implementation are adapted from an IA generated snippet.
  *
  * Some references:
  * - https://www.kitware.com/hypertreegrid-in-vtk-an-introduction/
@@ -56,7 +56,7 @@ namespace core
 template <size_t dim, typename device_t>
 struct HTGSkeleton
 {
-  //! P4est brick connectivty sizes (number of trees for each direction)
+  //! P4est brick connectivity sizes (number of trees for each direction)
   brick_size_t<dim> brick_sizes;
 
   //! Base-2 logarithm of block size (assumed to be a power of 2)
@@ -247,7 +247,7 @@ write_h5_serial(HighFive::Group &                   group,
   dataset.write(data, xfer_props);
 }
 
-#    ifdef KALYPSSO_CORE_USE_MPI
+#  ifdef KALYPSSO_CORE_USE_MPI
 // =========================================================================================
 // =========================================================================================
 template <typename T>
