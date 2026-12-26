@@ -82,7 +82,9 @@ HTGWriter<dim, device_t>::open(std::string basename, std::string outDir)
 
   // 2. Configuration of collective IO operations
   HighFive::DataTransferProps xfer_props;
+#ifdef KALYPSSO_CORE_USE_MPI
   xfer_props.add(HighFive::UseCollectiveIO{});
+#endif
 
   // add creation date (collectively), creation is initialized in root MPI process (rank 0)
   {
@@ -172,12 +174,18 @@ HTGWriter<dim, device_t>::open(std::string basename, std::string outDir)
     for (size_t j = 0; j <= static_cast<size_t>(m_htg_skeleton.brick_sizes[IY]); ++j)
       y_coords[j] = static_cast<double>(j);
 
+#ifdef KALYPSSO_CORE_USE_MPI
     write_h5_parallel<double>(
       root_group, "XCoordinates", x_coords, xfer_props, m_par_env.mpi_comm());
     write_h5_parallel<double>(
       root_group, "YCoordinates", y_coords, xfer_props, m_par_env.mpi_comm());
     write_h5_parallel<double>(
       root_group, "ZCoordinates", z_coords, xfer_props, m_par_env.mpi_comm());
+#else
+    write_h5_serial<double>(root_group, "XCoordinates", x_coords);
+    write_h5_serial<double>(root_group, "YCoordinates", y_coords);
+    write_h5_serial<double>(root_group, "ZCoordinates", z_coords);
+#endif // KALYPSSO_CORE_USE_MPI
   }
   else if constexpr (dim == 3)
   {
@@ -196,12 +204,18 @@ HTGWriter<dim, device_t>::open(std::string basename, std::string outDir)
     for (size_t k = 0; k <= static_cast<size_t>(m_htg_skeleton.brick_sizes[IZ]); ++k)
       z_coords[k] = static_cast<double>(k);
 
+#ifdef KALYPSSO_CORE_USE_MPI
     write_h5_parallel<double>(
       root_group, "XCoordinates", x_coords, xfer_props, m_par_env.mpi_comm());
     write_h5_parallel<double>(
       root_group, "YCoordinates", y_coords, xfer_props, m_par_env.mpi_comm());
     write_h5_parallel<double>(
       root_group, "ZCoordinates", z_coords, xfer_props, m_par_env.mpi_comm());
+#else
+    write_h5_serial<double>(root_group, "XCoordinates", x_coords);
+    write_h5_serial<double>(root_group, "YCoordinates", y_coords);
+    write_h5_serial<double>(root_group, "ZCoordinates", z_coords);
+#endif // KALYPSSO_CORE_USE_MPI
   }
 
   std::vector<int64_t> local_num_trees = { static_cast<int64_t>(m_htg_skeleton.tree_ids.size()) };
@@ -210,6 +224,7 @@ HTGWriter<dim, device_t>::open(std::string basename, std::string outDir)
   std::vector<int64_t> local_num_cells = { static_cast<int64_t>(m_htg_skeleton.total_htg_cells) };
   std::vector<int64_t> local_desc_size = { m_htg_skeleton.descriptors_num_bits };
 
+#ifdef KALYPSSO_CORE_USE_MPI
   write_h5_parallel<int64_t>(
     root_group, "NumberOfTrees", local_num_trees, xfer_props, m_par_env.mpi_comm());
   write_h5_parallel<int64_t>(
@@ -232,6 +247,18 @@ HTGWriter<dim, device_t>::open(std::string basename, std::string outDir)
     root_group, "Descriptors", m_htg_skeleton.descriptors_packed, xfer_props, m_par_env.mpi_comm());
   write_h5_parallel<uint8_t>(
     root_group, "Mask", m_htg_skeleton.mask_packed, xfer_props, m_par_env.mpi_comm());
+#else
+  write_h5_serial<int64_t>(root_group, "NumberOfTrees", local_num_trees);
+  write_h5_serial<int64_t>(root_group, "NumberOfDepths", local_num_depths);
+  write_h5_serial<int64_t>(root_group, "NumberOfCells", local_num_cells);
+  write_h5_serial<int64_t>(root_group, "DescriptorsSize", local_desc_size);
+
+  write_h5_serial<int64_t>(root_group, "TreeIds", m_htg_skeleton.tree_ids);
+  write_h5_serial<int64_t>(root_group, "DepthPerTree", m_htg_skeleton.depth_per_tree);
+  write_h5_serial<int64_t>(root_group, "NumberOfCellsPerTreeDepth", m_htg_skeleton.cells_per_depth);
+  write_h5_serial<uint8_t>(root_group, "Descriptors", m_htg_skeleton.descriptors_packed);
+  write_h5_serial<uint8_t>(root_group, "Mask", m_htg_skeleton.mask_packed);
+#endif // KALYPSSO_CORE_USE_MPI
 
   HighFive::Group cell_data_group = root_group.createGroup("CellData");
 
@@ -239,8 +266,12 @@ HTGWriter<dim, device_t>::open(std::string basename, std::string outDir)
   {
     auto amr_levels_bfs = HTGUtils<dim, device_t>::extract_leaf_levels_to_htg_bfs(
       m_htg_skeleton, *m_mesh_map, static_cast<size_t>(m_bx));
+#ifdef KALYPSSO_CORE_USE_MPI
     write_h5_parallel<double>(
       cell_data_group, "level", amr_levels_bfs, xfer_props, m_par_env.mpi_comm());
+#else
+    write_h5_serial<double>(cell_data_group, "level", amr_levels_bfs);
+#endif // KALYPSSO_CORE_USE_MPI
   }
 
 } // HTGWriter<dim, device_t>::open
