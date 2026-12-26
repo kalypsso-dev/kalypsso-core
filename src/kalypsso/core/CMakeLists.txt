@@ -257,8 +257,7 @@ if(KALYPSSO_CORE_USE_MPI)
             MirrorAndGhostBitMaskArray.cpp
             MirrorAndGhostBitMaskArray.h
             MirrorQuadrantUtilsMetadata.cpp
-            MirrorQuadrantUtilsMetadata.h
-          )
+            MirrorQuadrantUtilsMetadata.h)
 endif(KALYPSSO_CORE_USE_MPI)
 
 if(KALYPSSO_CORE_USE_CPPTRACE)
