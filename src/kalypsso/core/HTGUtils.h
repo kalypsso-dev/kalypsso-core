@@ -252,7 +252,7 @@ write_h5_parallel(HighFive::Group &                   group,
     offset = 0;
   }
 
-  // Globl DataSpace creation
+  // Global DataSpace creation
   HighFive::DataSpace filespace({ global_count });
 
   // DataSet creation
