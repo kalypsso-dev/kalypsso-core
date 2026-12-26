@@ -76,7 +76,8 @@ NeighborConnectivity<dim, device_t>::refresh(NeighborConnectivity &         neig
 // ====================================================================
 template <size_t dim, typename device_t>
 void
-NeighborConnectivity<dim, device_t>::report(ParallelEnv const & par_env, std::string type)
+NeighborConnectivity<dim, device_t>::report([[maybe_unused]] ParallelEnv const & par_env,
+                                            [[maybe_unused]] std::string         type)
 {
 #ifdef KALYPSSO_CORE_USE_MPI
   KALYPSSO_INFO("============================={:=^{}}", "=", type.size());
