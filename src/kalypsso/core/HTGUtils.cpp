@@ -106,19 +106,19 @@ HTGUtils<dim, device_t>::build_htg_skeleton(HTGUtils<dim, device_t>::forest_t * 
         const uint32_t shift =
           static_cast<uint32_t>(p4est::Wrapper<dim>::MAXLEVEL) - static_cast<uint32_t>(level);
 
-        CoordKey_t anc{};
-        anc[IX] = q->x >> shift;
-        anc[IY] = q->y >> shift;
+        CoordKey_t ancestor{};
+        ancestor[IX] = q->x >> shift;
+        ancestor[IY] = q->y >> shift;
         if constexpr (dim == 3)
         {
-          anc[IZ] = q->z >> shift;
+          ancestor[IZ] = q->z >> shift;
         }
 
-        if (!has_last[level] || anc != last_ancestor[level])
+        if (!has_last[level] || ancestor != last_ancestor[level])
         {
-          last_ancestor[level] = anc;
+          last_ancestor[level] = ancestor;
           has_last[level] = true;
-          active_nodes[level].push_back(anc);
+          active_nodes[level].push_back(ancestor);
           is_internal[level].push_back(level < q_level);
           global_leaf_at_node[level].push_back(g_leaf);
         }
