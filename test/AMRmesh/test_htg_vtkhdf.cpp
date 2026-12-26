@@ -95,11 +95,16 @@ run_test(const ParallelEnv & par_env, const ConfigMap & config_map)
 
   const auto filename =
     std::string("test_htg_vtkhdf_") + std::to_string(dim) + std::string(".vtkhdf");
+
   core::write_vtkhdf_metadata_from_skeleton<dim, device_t>(
     filename,
     htg_skeleton,
-    { { "some_data", userdata_bfs }, { "amr_levels", amr_levels_bfs } },
-    par_env.mpi_comm());
+    { { "some_data", userdata_bfs }, { "amr_levels", amr_levels_bfs } }
+#ifdef KALYPSSO_CORE_USE_MPI
+    ,
+    par_env.mpi_comm()
+#endif
+  );
 
 } // run_test
 
