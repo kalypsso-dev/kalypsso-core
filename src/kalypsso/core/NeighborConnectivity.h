@@ -42,22 +42,19 @@ namespace core
 /**
  * \class NeighborConnectivity
  *
- * This functor computer the number of neighbors of a quadrant using two variants:
- * - compute the exact number of neighbors
- * - compute a slightly over-estimate number of neighbor (the coarse neighbor maybe counted x2 in 2d
- * or 4x in 3d)
+ * This functor computer the exact number of neighbors of a quadrant.
  *
- * Three type s of information are stored in this class:
+ * Three types of information are stored in this class:
  * - an array of the number of direct neighbors stored as an 8-bit unsigned integer, one per
  * quadrant.
  * - an array of local offsets to number of direct neighbors per sector bits; as there are 9 sectors
- * in 2d and 27 sectors in 3d, local offsets are stored using a single 64 bit integer in 2D and 3
+ * in 2d and 27 sectors in 3d, local offsets are stored using a single 64 bit integer in 2d and 3
  * 64-bits integers in 3d
  * - global offsets to where the neighbors of a given quadrant are stored; stored as a 64 bit
- * integer and computed as cumulative scan of the number of neighbor per quadrant (first array
+ * integer and computed as cumulative scan of the number of neighbors per quadrant (first array
  * above)
  *
- * Counting the number of neighbor is necessary for memory allocation for having a neighbor
+ * Counting the number of neighbors is necessary for memory allocation for having a neighbor
  * connectivity table.
  *
  * \note The neighbor search only probes three levels around each quadrant: the same level,
@@ -337,9 +334,8 @@ private:
   // ==============================================================
   KOKKOS_INLINE_FUNCTION
   auto
-  count_edge_neighbors(Face::face_t face0,
-                       Face::face_t face1,
-                       key_t        key_cur) const -> neighbor_count_t;
+  count_edge_neighbors(Face::face_t face0, Face::face_t face1, key_t key_cur) const
+    -> neighbor_count_t;
 
   // ==============================================================
   // ==============================================================
