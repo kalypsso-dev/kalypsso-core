@@ -350,22 +350,25 @@ get_corner_ids_3d(uint32_t s, uint8_t & f0, uint8_t & f1, uint8_t & f2)
 
 // ====================================================================================
 // ====================================================================================
-//! convert sector into direction (vector with component that are either -1, 0 or 1)
-//! \param[in] s sector
+/**
+ * Convert sector into direction (vector with component that are either -1, 0 or 1).
+ *
+ * \param[in] s sector
+ */
 template <size_t dim>
 KOKKOS_INLINE_FUNCTION auto
 get_direction_from_sector(uint32_t s) -> Kokkos::Array<int8_t, dim>
 {
   if constexpr (dim == 2)
   {
-    // sector = dixX + 3 * dirY
+    // sector = dirX + 3 * dirY
     const int8_t dirY = s / 3;
     const int8_t dirX = s - 3 * dirY;
     return { dirX - 1, dirY - 1 };
   }
   else if constexpr (dim == 3)
   {
-    // sector = dixX + 3 * dirY + 9 * dirZ
+    // sector = dirX + 3 * dirY + 9 * dirZ
     const int8_t dirZ = s / 9;
     const int8_t tmp = s - 9 * dirZ;
     const int8_t dirY = tmp / 3;
@@ -374,6 +377,30 @@ get_direction_from_sector(uint32_t s) -> Kokkos::Array<int8_t, dim>
   }
 
 } // get_direction_from_sector
+
+// ====================================================================================
+// ====================================================================================
+/**
+ * Convert direction (vector with component that are either -1, 0 or 1) into sector id.
+ *
+ * \param[in] dir directions array
+ */
+template <size_t dim>
+KOKKOS_INLINE_FUNCTION auto
+get_sector_from_direction(Kokkos::Array<int8_t, dim> dir) -> uint32_t
+{
+  if constexpr (dim == 2)
+  {
+    // sector = (dirX+1) + 3 * (dirY+1)
+    return static_cast<uint32_t>((dir[IX] + 1) + 3 * (dir[IY] + 1));
+  }
+  else if constexpr (dim == 3)
+  {
+    // sector = (dirX+1) + 3 * (dirY+1) + 9 * (dirZ+1)
+    return static_cast<uint32_t>((dir[IX] + 1) + 3 * (dir[IY] + 1) + 9 * (dir[IZ] + 1));
+  }
+
+} // get_sector_from_direction
 
 // ====================================================================================
 // ====================================================================================
