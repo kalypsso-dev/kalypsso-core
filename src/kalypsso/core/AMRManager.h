@@ -13,6 +13,7 @@
 
 #include <kalypsso/core/AMRmesh.h>
 #include <kalypsso/core/MeshMap.h>
+#include <kalypsso/core/NeighborConnectivity.h>
 #include <kalypsso/core/AMRContext.h>
 #include <kalypsso/core/amr_cycle_types.h>
 #include <kalypsso/core/HydroParams.h>
@@ -424,6 +425,9 @@ protected:
 
   //! Bidirectional map orchard_key <-> morton id
   std::shared_ptr<MeshMap<dim, device_t>> m_mesh_map;
+
+  //! octant to octant connectivity table
+  NeighborConnectivity<dim, device_t> m_octant_connectivity;
 
   //! Storage for AMR refine/coarsen flags and actual AMR mesh adaptation by calling p4est APIs
   AMRContext<dim, device_t> m_amr_context;

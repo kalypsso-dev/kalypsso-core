@@ -30,6 +30,9 @@ AMRManager<dim, device_t>::AMRManager(ParallelEnv const & par_env, ConfigMap con
   , m_config_map(config_map)
   , m_mesh(par_env, config_map)
   , m_mesh_map(std::make_shared<MeshMap<dim, device_t>>(config_map, par_env))
+  , m_octant_connectivity(par_env,
+                          get_brick_sizes<dim>(config_map),
+                          get_brick_periodicity<dim>(config_map))
   , m_amr_context(0)
 #ifdef KALYPSSO_CORE_USE_MPI
   , m_mirror_connectivity(par_env,
@@ -88,6 +91,12 @@ AMRManager<dim, device_t>::rebuild(bool reset_ghosts)
   m_mesh_map->update_amr_mesh_info(m_mesh.forest(), m_mesh.ghost());
   m_mesh_map->update_orchard_keys(m_mesh.forest(), m_mesh.ghost());
   m_mesh_map->update_conformal_status();
+
+  // refresh octant to octant connectivity
+  constexpr bool mirror_octants_only = false;
+  NeighborConnectivity<dim, device_t>::refresh(
+    m_mirror_connectivity, *m_mesh_map, mirror_octants_only);
+
 #ifdef KALYPSSO_CORE_USE_MPI
   refresh_mirror_and_ghost_metadata();
 #endif // KALYPSSO_CORE_USE_MPI
@@ -187,7 +196,9 @@ AMRManager<dim, device_t>::refresh_mirror_and_ghost_metadata()
   KALYPSSO_PROFILING_REGION_HOST(m_profiling_mgr, AMR_CYCLE_REFRESH_MIRROR_AND_GHOST);
 
   // update/refresh mirror quadrant neighborhood connectivity
-  NeighborConnectivity<dim, device_t>::refresh(m_mirror_connectivity, *m_mesh_map);
+  constexpr bool mirror_octants_only = true;
+  NeighborConnectivity<dim, device_t>::refresh(
+    m_mirror_connectivity, *m_mesh_map, mirror_octants_only);
 
   // update mirror metadata
   m_mirror_metadata.update(*m_mesh_map, m_mesh, m_mirror_connectivity, m_config_map);
