@@ -141,6 +141,57 @@ template <size_t dim>
 KOKKOS_FUNCTION CellEdgeLocation
 get_CellEdgeLocation(EdgeLocation<dim> const & edge_loc, block_size_t<dim> const & block_size);
 
+// =========================================================================================
+// =========================================================================================
+/**
+ * Compute direction to neighbor octant.
+ *
+ * \param[in] coord_neigh cell coordinates in neighbor block
+ * \param[in] b cell block size
+ */
+template <size_t dim, typename multiindex_t>
+KOKKOS_FUNCTION Kokkos::Array<int8_t, dim>
+get_dir_from_neighbor_location(multiindex_t const & coord_neigh, block_size_t<dim> const & b)
+{
+  auto dir = Kokkos::Array<int8_t, dim>{};
+
+  if (coord_neigh[IX] < 0)
+    dir[IX] = -1;
+  else if (coord_neigh[IX] >= static_cast<int32_t>(b[IX]))
+    dir[IX] = 1;
+
+  if (coord_neigh[IY] < 0)
+    dir[IY] = -1;
+  else if (coord_neigh[IY] >= static_cast<int32_t>(b[IY]))
+    dir[IY] = 1;
+
+  if constexpr (dim == 3)
+  {
+    if (coord_neigh[IZ] < 0)
+      dir[IZ] = -1;
+    else if (coord_neigh[IZ] >= static_cast<int32_t>(b[IZ]))
+      dir[IZ] = 1;
+  }
+
+  return dir;
+}
+
+// =========================================================================================
+// =========================================================================================
+template <size_t dim>
+KOKKOS_FUNCTION int8_t
+get_dir_norm(Kokkos::Array<int8_t, dim> const & dir)
+{
+  if constexpr (dim == 2)
+  {
+    return dir[IX] * dir[IX] + dir[IY] * dir[IY];
+  }
+  else if constexpr (dim == 3)
+  {
+    return dir[IX] * dir[IX] + dir[IY] * dir[IY] + dir[IZ] * dir[IZ];
+  }
+}
+
 // ====================================================================================
 // ====================================================================================
 // ====================================================================================
@@ -184,11 +235,17 @@ public:
                 brick_size_t<dim>        brick_sizes,
                 Kokkos::Array<bool, dim> is_brick_periodic);
 
+  // ====================================================================
+  // ====================================================================
   KOKKOS_DEFAULTED_FUNCTION ~StencilHelper() = default;
 
+  // ====================================================================
+  // ====================================================================
   KOKKOS_DEFAULTED_FUNCTION
   StencilHelper(const StencilHelper &) = default;
 
+  // ====================================================================
+  // ====================================================================
   KOKKOS_INLINE_FUNCTION
   auto
   key(iOct_t iOct) const

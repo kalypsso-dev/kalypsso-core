@@ -238,35 +238,9 @@ StencilHelper<dim, device_t>::getNeighLoc(CellLocation<dim> const & cell_loc,
   if constexpr (dim == 3)
     coord_neigh[IZ] = static_cast<int32_t>(cell_loc.ijk[IZ]) + shift[IZ];
 
-  // compute direction to neighbor octant
-  auto dir = []() {
-    if constexpr (dim == 2)
-      return Kokkos::Array<int8_t, 2>{ 0, 0 };
-    else if constexpr (dim == 3)
-      return Kokkos::Array<int8_t, 3>{ 0, 0, 0 };
-  }();
+  const auto dir = get_dir_from_neighbor_location<dim>(coord_neigh, b);
 
-  if (coord_neigh[IX] < 0)
-    dir[IX] = -1;
-  else if (coord_neigh[IX] >= static_cast<int32_t>(b[IX]))
-    dir[IX] = 1;
-
-  if (coord_neigh[IY] < 0)
-    dir[IY] = -1;
-  else if (coord_neigh[IY] >= static_cast<int32_t>(b[IY]))
-    dir[IY] = 1;
-
-  if constexpr (dim == 3)
-  {
-    if (coord_neigh[IZ] < 0)
-      dir[IZ] = -1;
-    else if (coord_neigh[IZ] >= static_cast<int32_t>(b[IZ]))
-      dir[IZ] = 1;
-  }
-
-  auto dir_norm = dir[IX] * dir[IX] + dir[IY] * dir[IY];
-  if constexpr (dim == 3)
-    dir_norm += dir[IZ] * dir[IZ];
+  const auto dir_norm = get_dir_norm(dir);
 
   // neighbor cell is inside current block (search is over)
   if (dir_norm == 0)
@@ -444,35 +418,9 @@ StencilHelper<dim, device_t>::getNeighLoc(FaceLocation<dim> const & face_loc,
   }
   coord_neigh[dim] = face_loc.ijk[dim];
 
-  // compute direction to neighbor octant
-  auto dir = []() {
-    if constexpr (dim == 2)
-      return Kokkos::Array<int8_t, 2>{ 0, 0 };
-    else if constexpr (dim == 3)
-      return Kokkos::Array<int8_t, 3>{ 0, 0, 0 };
-  }();
+  const auto dir = get_dir_from_neighbor_location<dim>(coord_neigh, face_block_sizes);
 
-  if (coord_neigh[IX] < 0)
-    dir[IX] = -1;
-  else if (coord_neigh[IX] >= static_cast<int32_t>(face_block_sizes[IX]))
-    dir[IX] = 1;
-
-  if (coord_neigh[IY] < 0)
-    dir[IY] = -1;
-  else if (coord_neigh[IY] >= static_cast<int32_t>(face_block_sizes[IY]))
-    dir[IY] = 1;
-
-  if constexpr (dim == 3)
-  {
-    if (coord_neigh[IZ] < 0)
-      dir[IZ] = -1;
-    else if (coord_neigh[IZ] >= static_cast<int32_t>(face_block_sizes[IZ]))
-      dir[IZ] = 1;
-  }
-
-  auto dir_norm = dir[IX] * dir[IX] + dir[IY] * dir[IY];
-  if constexpr (dim == 3)
-    dir_norm += dir[IZ] * dir[IZ];
+  const auto dir_norm = get_dir_norm(dir);
 
   // neighbor cell is inside current block (search is over)
   if (dir_norm == 0)
