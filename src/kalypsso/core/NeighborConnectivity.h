@@ -187,15 +187,18 @@ public:
   /**
    * Refresh neighbor connectivity from MeshMap.
    *
-   * Mirror orchard keys and AMR hashmap are both copied from mesh_map so that the connectivity
+   * Owned orchard keys and AMR hashmap are both copied from mesh_map so that the connectivity
    * always refers to up-to-date views, especially after MeshMap::update_hashmap() rehashed the
    * map.
    *
    * \param[in,out] neighbor_connectivity connectivity object to refresh
    * \param[in] mesh_map provides mirror orchard keys and AMR hashmap
+   * \param[in] mirror_octants_only is true when only mirror octant connectivity is needed
    */
   static void
-  refresh(NeighborConnectivity & neighbor_connectivity, MeshMap<dim, device_t> const & mesh_map);
+  refresh(NeighborConnectivity &         neighbor_connectivity,
+          MeshMap<dim, device_t> const & mesh_map,
+          bool                           mirror_octants_only);
 
   // =========================================================================
   // =========================================================================

@@ -39,8 +39,8 @@ namespace kalypsso
 
 template <class amr_map_t>
 KOKKOS_INLINE_FUNCTION auto
-key_to_value(uint64_t const &  key,
-             amr_map_t const & amr_map) -> Kokkos::pair<bool, typename amr_map_t::value_type>
+key_to_value(uint64_t const & key, amr_map_t const & amr_map)
+  -> Kokkos::pair<bool, typename amr_map_t::value_type>
 {
   using value_t = typename amr_map_t::value_type;
 
@@ -186,6 +186,15 @@ public:
   {
     using ExecutionSpace = typename orchard_key_view_host_t::execution_space;
     return KokkosExt::clone(ExecutionSpace{}, m_orchard_keys_host);
+  }
+
+  // =========================================================================
+  // =========================================================================
+  auto
+  owned_orchard_keys() const -> orchard_key_view_t
+  {
+    return Kokkos::subview(m_orchard_keys,
+                           std::make_pair(0, m_amr_mesh_info.local_num_quadrants()));
   }
 
   // =========================================================================
