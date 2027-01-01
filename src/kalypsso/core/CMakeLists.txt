@@ -53,8 +53,8 @@ add_library(
   ComputeError.h
   ComputeFilteredCurvature.cpp
   ComputeFilteredCurvature.h
-  ComputeGhostedScalarField.cpp
-  ComputeGhostedScalarField.h
+  #ComputeGhostedScalarField.cpp
+  #ComputeGhostedScalarField.h
   ComputeInterfaceNormalVector.cpp
   ComputeInterfaceNormalVector.h
   ComputeRefineFlags.h
